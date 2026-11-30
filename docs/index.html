@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workbench testing · a test loop for building with Claude</title>
+<meta name="description" content="A Claude skill for people who build software with Claude but don't write the code: one test plan, who tests what, fails turned into fixes, and a page to mark your results.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #f7f8f5; --surface: #ffffff; --line: #d8ddd1; --text: #1d211b; --muted: #565d52;
+  --accent: #4d6b35; --accent-soft: #e3ead9;
+  --fail: #9e4636; --fail-soft: #f3e1dc; --skip: #9a7424; --skip-soft: #f1e9d4; --machine: #3d6788; --machine-soft: #dde7ef;
+  --font: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "DM Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #141712; --surface: #1c2019; --line: #30362b; --text: #eceee8; --muted: #a6ad9f;
+  --accent: #a9c98a; --accent-soft: #283222;
+  --fail: #e09a8a; --fail-soft: #3a2622; --skip: #d9b36a; --skip-soft: #3a3222; --machine: #8db5d6; --machine-soft: #1f2a33;
+  color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-underline-offset: 3px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+.narrow { max-width: 680px; }
+code { font: .88em var(--mono); background: var(--accent-soft); padding: .1em .4em; border-radius: 6px; }
+.kicker { font: 500 .78rem/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 1rem; }
+h1, h2, h3 { text-wrap: balance; letter-spacing: -.02em; }
+h2 { font-size: clamp(1.6rem, 3.5vw, 2.1rem); line-height: 1.15; margin: 0 0 .8rem; }
+h3 { font-size: 1.08rem; margin: 0 0 .35rem; letter-spacing: -.01em; }
+p { margin: 0 0 1rem; text-wrap: pretty; }
+.lead { font-size: 1.15rem; color: var(--muted); }
+
+/* Top bar */
+.top { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+.mark { font: 700 1rem var(--font); color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: .55rem; }
+.mark i { width: 22px; height: 22px; border-radius: 7px; background: var(--accent); display: grid; place-items: center; color: var(--bg); font: 700 .8rem/1 var(--font); font-style: normal; }
+.top nav { display: flex; gap: 1.2rem; font-size: .95rem; }
+.top nav a { color: var(--muted); text-decoration: none; }
+.top nav a:hover { color: var(--text); }
+
+/* Hero */
+.hero { padding: 56px 0 40px; }
+.hero h1 { font-size: clamp(2.3rem, 6.5vw, 4rem); line-height: 1.02; margin: 0 0 1.2rem; max-width: 15ch; }
+.hero h1 em { font-style: italic; font-weight: 400; color: var(--accent); }
+.hero .lead { max-width: 56ch; }
+.ctas { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.6rem; }
+.btn { display: inline-flex; align-items: center; gap: .5rem; font: 500 1rem var(--font); text-decoration: none; border-radius: 99px; padding: .7rem 1.3rem; border: 1px solid var(--line); color: var(--text); background: var(--surface); }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+.shot { margin: 48px 0 0; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 24px 60px -24px rgb(29 33 27 / .28); background: var(--surface); }
+.shot img { display: block; width: 100%; height: auto; }
+figcaption { font: .8rem var(--mono); color: var(--muted); padding: .7rem 1rem .8rem; border-top: 1px solid var(--line); }
+
+section { padding: 72px 0; border-top: 1px solid var(--line); }
+
+/* Problem */
+.problems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-top: 1.8rem; }
+.problems div { background: var(--surface); padding: 1.2rem 1.3rem; }
+.problems p { margin: 0; color: var(--muted); font-size: .97rem; }
+
+/* Loop */
+.loop { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: .8rem; counter-reset: s; }
+.loop li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.1rem 1.2rem; position: relative; }
+.loop li::before { content: counter(s); display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font: 700 .9rem var(--font); margin-bottom: .8rem; }
+.loop li:not(:last-child)::after { content: ""; position: absolute; right: -.6rem; top: 1.95rem; width: .4rem; height: .4rem; border-top: 2px solid var(--muted); border-right: 2px solid var(--muted); transform: rotate(45deg); opacity: .5; }
+.loop p { margin: 0; font-size: .93rem; color: var(--muted); }
+.loop-note { margin-top: 1rem; font-size: .93rem; color: var(--muted); }
+
+/* Who tests */
+.who { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .8rem; margin-top: 1.8rem; }
+.who div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; }
+.tag { display: inline-block; font: 500 .8rem var(--mono); border-radius: 99px; padding: .2rem .7rem; border: 1px solid var(--line); color: var(--muted); margin-bottom: .6rem; }
+.tag.machine { background: var(--machine-soft); border-color: transparent; color: var(--machine); }
+.who p { margin: 0; font-size: .95rem; color: var(--muted); }
+
+/* Two columns */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 3rem; align-items: start; }
+.split.stack { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 2.4rem; }
+.ticks { list-style: none; padding: 0; margin: 1.2rem 0 0; display: grid; gap: .8rem; }
+.ticks li { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); gap: .6rem; }
+.ticks li::before { content: ""; width: .55rem; height: .9rem; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: translate(.35rem, .15rem) rotate(45deg); }
+.ticks b { font-weight: 500; }
+.ticks span { color: var(--muted); }
+
+/* Code */
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; overflow-x: auto; font: .78rem/1.65 var(--mono); color: var(--text); }
+pre .c { color: var(--muted); }
+pre .k { color: var(--accent); font-weight: 500; }
+
+/* Install */
+.install { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin-top: 1.8rem; }
+.install > div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.2rem; display: grid; gap: .6rem; align-content: start; }
+.install p { margin: 0; font-size: .95rem; color: var(--muted); }
+.install pre { background: var(--bg); padding: .8rem .9rem; font-size: .78rem; white-space: pre-wrap; word-break: break-all; }
+blockquote { margin: 1.6rem 0 0; padding: 1rem 1.2rem; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 12px 12px 0; font-size: 1.05rem; }
+
+footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: .9rem; display: flex; flex-wrap: wrap; gap: .6rem 1.6rem; justify-content: space-between; }
+
+@media (max-width: 860px) {
+  .loop { grid-template-columns: 1fr; }
+  .loop li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); column-gap: .4rem; }
+  .loop li::before { grid-row: span 2; margin: 0; }
+  .loop li::after { display: none; }
+  .split { grid-template-columns: 1fr; gap: 1.8rem; }
+  .install { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .top nav a:not(.gh) { display: none; }
+  .hero { padding: 32px 0 24px; }
+  .problems { grid-template-columns: 1fr; }
+  section { padding: 52px 0; }
+  .shot { margin-top: 32px; border-radius: 12px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="mark" href="./"><i aria-hidden="true">✓</i>Workbench testing</a>
+    <nav aria-label="Page">
+      <a href="#how">How it works</a>
+      <a href="#page">The page</a>
+      <a href="#install">Install</a>
+      <a class="gh" href="https://github.com/uxphil/workbench-testing">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <p class="kicker">A skill for Claude</p>
+    <h1>Test what Claude builds, <em>without writing code.</em></h1>
+    <p class="lead">For product people, designers and founders who build with Claude. It keeps one plain test plan for everything it makes, tells you which checks need you, and turns every fail into a fix.</p>
+    <div class="ctas">
+      <a class="btn primary" href="demo/">Try the demo page</a>
+      <a class="btn" href="#install">Install the skill</a>
+    </div>
+    <figure class="shot">
+      <img src="img/overview.png" width="1600" height="1125" alt="The Workbench page for an example project: progress for you and for automated tests, counts of steps left, passed and failed, and collapsible sections for the testing order, status, links, features and test plan.">
+    </figure>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="narrow">
+      <p class="kicker">The problem</p>
+      <h2>Claude builds faster than you can check.</h2>
+      <p class="lead">When you build by talking, testing happens in chat, if at all. It works until the project grows.</p>
+    </div>
+    <div class="problems">
+      <div><h3>Things go untested</h3><p>A feature gets built on Tuesday, mentioned once, and nobody tries it properly.</p></div>
+      <div><h3>Fails get lost</h3><p>You say "the search order is wrong" in one session. Three sessions later, it still is.</p></div>
+      <div><h3>You can't see the gap</h3><p>What's built, what's tested, what's waiting on you: it lives in your head, or nowhere.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="narrow">
+      <p class="kicker">How it works</p>
+      <h2>One loop, kept up by Claude.</h2>
+      <p class="lead">You keep doing what you do: deciding, trying things, saying what's wrong. The skill makes Claude do the bookkeeping.</p>
+    </div>
+    <ol class="loop">
+      <li><h3>Build</h3><p>Claude builds a feature, as usual.</p></li>
+      <li><h3>Write the steps</h3><p>In the same piece of work, it adds steps to <code>TESTING.md</code>: what to do, what you should see, when it was built.</p></li>
+      <li><h3>You test</h3><p>You mark each step Pass, Fail or Skip, with a note. Claude never marks them for you.</p></li>
+      <li><h3>Fix</h3><p>Claude turns every fail into a fix, and asks you when a fail is really a design question.</p></li>
+      <li><h3>Retest</h3><p>Fixed steps come back marked Retest, at the top of your list.</p></li>
+    </ol>
+    <p class="loop-note">When every step in a feature has passed, it's archived, so the plan only shows live work. And whenever Claude starts or finishes something, it tells you how many built steps you haven't tested, and how long the oldest has waited.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="narrow">
+      <p class="kicker">Who tests what</p>
+      <h2>Every step says whether it needs you.</h2>
+      <p class="lead">Automated tests take the checking a machine can do. What's left for you is clearly labelled, so your time goes where only a person will do.</p>
+    </div>
+    <div class="who">
+      <div><span class="tag machine">Machine</span><p>An automated test covers the whole step. Its last result is recorded; you can skip it.</p></div>
+      <div><span class="tag">You · for now</span><p>A test could do it, but none is written yet. A nudge to automate it.</p></div>
+      <div><span class="tag">You · to judge</span><p>A person has to judge it: how it looks, how it reads, whether it feels right.</p></div>
+      <div><span class="tag">You · on the device</span><p>Needs the real phone, real data or the live site.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap split stack">
+    <div>
+      <p class="kicker">The test plan</p>
+      <h2>A plain Markdown file in your repo.</h2>
+      <p>One <code>TESTING.md</code> holds every step, grouped by feature. It's readable on GitHub, editable by hand, and works without anything else.</p>
+      <ul class="ticks">
+        <li><span><b>Concrete expectations.</b> "The count reads 3 recipes", never "it works".</span></li>
+        <li><span><b>Numbered checks</b> so you can fail one part of a step and say which.</span></li>
+        <li><span><b>Where tags</b> like <code>{admin}</code> or <code>{site}</code> when there's more than one place to test.</span></li>
+        <li><span><b>Built and tested dates</b> on every step, so the gap is visible.</span></li>
+      </ul>
+    </div>
+    <pre aria-label="Example of TESTING.md"><span class="k">## B. Search recipes</span>
+
+Find a recipe by name or ingredient.
+
+| Step | Do             | You should see               | Who tests     |
+|------|----------------|------------------------------|---------------|
+| B1   | {site} soup    | [1] Three results.           | Machine       |
+|      |                | [2] It says **3 recipes**.   |               |
+| B2   | {site} lentils | [1] **Red lentil dal** first.| You (for now) |
+|      |                | [2] **Matched: lentils**.    |               |
+| B3   | {site} zzz     | A friendly empty state.      | You (judge)   |
+
+<span class="c">Real files also have What, Built, PR, Tested,
+Result, Note and Machine result columns.</span></pre>
+  </div>
+</section>
+
+<section id="page">
+  <div class="wrap split">
+    <div>
+      <p class="kicker">Optional: the Workbench page</p>
+      <h2>A place to test, not a spreadsheet.</h2>
+      <p>A single HTML page reads <code>TESTING.md</code> and gives you one place to see where the project stands and work through your steps.</p>
+      <ul class="ticks">
+        <li><span><b>Your testing order:</b> retests first, then quickest checks, grouped by where you need to be.</span></li>
+        <li><span><b>Start testing</b> walks you through your steps one at a time, with big Pass, Fail and Skip buttons.</span></li>
+        <li><span><b>Fixes</b> each have a button that opens a new Claude session to work on that fix.</span></li>
+        <li><span><b>Status</b> that Claude keeps current as it works, and you can edit.</span></li>
+      </ul>
+      <p style="margin-top:1.2rem">On claude.ai it's a private Artifact that saves your marks, so Claude reads them back itself; you never paste results. Anywhere else it keeps marks in your browser.</p>
+      <div class="ctas"><a class="btn primary" href="demo/">Open the demo</a></div>
+    </div>
+    <figure class="shot" style="margin:0">
+      <img src="img/steps.png" width="1600" height="1125" alt="A feature group on the Workbench page: one step passed and folded to a line, one failed step with numbered checks and the tester's note, and a step waiting to be judged.">
+      <figcaption>A failed step keeps your note, and comes back as Retest once it's fixed.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="narrow">
+      <p class="kicker">Install</p>
+      <h2>Add it once, then just work.</h2>
+      <p class="lead">The skill kicks in when Claude builds something you can try, or when you say "I've tested" or "what's left to test?".</p>
+    </div>
+    <div class="install">
+      <div>
+        <h3>Claude Code</h3>
+        <p>Add the plugin from this repo.</p>
+        <pre>/plugin marketplace add uxphil/workbench-testing
+/plugin install workbench-testing@workbench-testing</pre>
+      </div>
+      <div>
+        <h3>By hand</h3>
+        <p>Copy <code>skills/workbench-testing</code> into <code>~/.claude/skills/</code> for every project, or a project's <code>.claude/skills/</code>.</p>
+      </div>
+      <div>
+        <h3>claude.ai</h3>
+        <p>Zip the <code>skills/workbench-testing</code> folder and upload it under Settings → Capabilities → Skills.</p>
+      </div>
+    </div>
+    <blockquote>To start a project, say: “Set up workbench testing for this project.”</blockquote>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <span>Workbench testing · MIT licence</span>
+    <a href="https://github.com/uxphil/workbench-testing">Source on GitHub</a>
+  </footer>
+</div>
+</body>
+</html>

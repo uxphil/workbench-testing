@@ -1,0 +1,41 @@
+<!-- The four PROJECT blocks for a new Workbench page. Fill them in, then build the page:
+     python3 upgrade.py docs/workbench.html --blocks docs/workbench-blocks.html -->
+
+<!-- PROJECT:TITLE --><meta charset="utf-8"><title>Recipes Workbench</title><!-- /PROJECT:TITLE -->
+
+<!-- PROJECT:INTRO -->
+  <p class="kicker">Recipes · Workbench</p>
+  <h1>Recipes <em>workbench</em></h1>
+  <p class="lead">Where the project stands, links to the key documents, and the test plan. Claude keeps the status current as it works; you can change it here too.</p>
+<!-- /PROJECT:INTRO -->
+
+<!-- PROJECT:BEFORE -->
+<!-- /PROJECT:BEFORE -->
+
+<script>
+/* PROJECT:CONFIG */
+const REPO = 'https://github.com/you/recipes';
+const PROJECT = {
+  name: 'Recipes',
+  short: 'Recipes',
+  owner: 'Sam',
+  repo: REPO,
+  links: [
+    ['PRD', REPO + '/blob/main/PRD.md', 'the plan'],
+    ['Live site', 'https://example.com/', 'example.com'],
+    ['Repo', REPO, 'GitHub'],
+    ['Pull requests', REPO + '/pulls', 'open PRs'],
+  ],
+  storageKey: 'recipes-workbench',
+  machine: 'A browser test',
+  planIntro: 'Each step says who tests it: <b>Machine</b> steps are covered by a browser test, so you don’t need to do them by hand; everything else needs you.',
+  source: 'docs/workbench.html',
+  places: {
+    site: { label: 'The site', url: 'example.com', tone: 2 },
+    admin: { label: 'Admin', url: 'example.com/admin', tone: 1 },
+  },
+  folder: '',        // e.g. /Users/sam/code/recipes, for Start fix in Claude
+  workbench: '',     // this page's claude.ai address, once published
+};
+/* /PROJECT:CONFIG */
+</script>

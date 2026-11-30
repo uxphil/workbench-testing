@@ -1,0 +1,11 @@
+{
+  "name": "workbench-testing",
+  "owner": { "name": "uxphil" },
+  "plugins": [
+    {
+      "name": "workbench-testing",
+      "source": "./",
+      "description": "A hands-on test loop for people who build with Claude: one TESTING.md, who-tests tags, a fix list from every round of testing, retests and an optional Workbench page."
+    }
+  ]
+}

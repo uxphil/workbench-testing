@@ -1,0 +1,7 @@
+{
+  "name": "workbench-testing",
+  "version": "0.1.0",
+  "description": "A hands-on test loop for people who build with Claude: one TESTING.md, who-tests tags, a fix list from every round of testing, retests and an optional Workbench page.",
+  "author": { "name": "uxphil" },
+  "license": "MIT"
+}

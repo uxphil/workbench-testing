@@ -1,0 +1,1343 @@
+<!-- PROJECT:TITLE --><title>Project Workbench</title><!-- /PROJECT:TITLE -->
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap">
+<style>
+/* Project Workbench (sage accent, warm off-white, olive-tinted text, with a dark mode).
+   Built from the workbench-testing skill's assets/workbench/template.html. Only the PROJECT blocks are this project's own;
+   everything else is shared by every Workbench and is updated with workbench/upgrade.py.
+   Store shape: document project/status {text, next, by, at}; collection results/<step> {status, note, at};
+   collection archive/<group letter> {status: "requested", title, at, by}.
+   collection fixes/<n> {n, title, detail, steps: [step ids it came from], tests: [step ids to check once built], kind: build|decide, status: todo|doing|ready|done, session, at, by}.
+   Layout: bar, your testing order, status, links, features (collapsed), then the test plan as collapsible groups. */
+:root {
+  --bg: #f7f8f5; --surface: #ffffff; --line: #d8ddd1; --text: #1d211b; --muted: #565d52;
+  --accent: #4d6b35; --accent-soft: #e3ead9; --mark: #b5452b;
+  --pass: #4d6b35; --pass-soft: #e3e8d9; --fail: #9e4636; --fail-soft: #f3e1dc; --skip: #9a7424; --skip-soft: #f1e9d4; --machine: #3d6788; --machine-soft: #dde7ef;
+  --font: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "DM Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141712; --surface: #1c2019; --line: #30362b; --text: #eceee8; --muted: #a6ad9f;
+  --accent: #a9c98a; --accent-soft: #283222; --mark: #c4553a;
+  --pass: #a9c98a; --pass-soft: #2a3324; --fail: #e09a8a; --fail-soft: #3a2622; --skip: #d9b36a; --skip-soft: #3a3222; --machine: #8db5d6; --machine-soft: #1f2a33; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141712; --surface: #1c2019; --line: #30362b; --text: #eceee8; --muted: #a6ad9f;
+  --accent: #a9c98a; --accent-soft: #283222; --mark: #c4553a;
+  --pass: #a9c98a; --pass-soft: #2a3324; --fail: #e09a8a; --fail-soft: #3a2622; --skip: #d9b36a; --skip-soft: #3a3222; --machine: #8db5d6; --machine-soft: #1f2a33; color-scheme: dark }
+body { background: var(--bg); color: var(--text); font: 16px/1.55 var(--font); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 2rem 4rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size: clamp(1.8rem, 5vw, 2.4rem); line-height: 1.1; letter-spacing: -.02em; margin: .2rem 0 .6rem; text-wrap: balance; font-weight: 700; }
+h1 em { font-style: italic; font-weight: 400; color: var(--accent); }
+h2 { font-size: 1.25rem; margin: 0; text-wrap: balance; }
+.kicker { font: 500 .78rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lead { color: var(--muted); max-width: 62ch; margin: 0 0 1rem; }
+code, .mono { font-family: var(--mono); font-size: .88em; }
+code { background: var(--accent-soft); padding: .05em .35em; border-radius: 5px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+button { font-family: var(--font); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The sticky bar: two progress lines, your counts, and the tools. */
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: .8rem; border-bottom: 1px solid var(--line); margin-bottom: 1.2rem; display: grid; gap: .6rem; }
+.progress { display: grid; gap: .45rem; }
+.meters { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .3rem .7rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .55rem .8rem; }
+.who-l { font: 500 .78rem var(--mono); letter-spacing: .02em; display: inline-flex; align-items: center; gap: .4rem; }
+.who-l::before { content: ""; width: .6rem; height: .6rem; border-radius: 99px; background: currentColor; }
+.you { color: var(--pass); } .bot { color: var(--machine); }
+.meters .n { font: 500 .78rem var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.meters .n b { color: var(--text); }
+.meter { height: 8px; border-radius: 99px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; display: flex; min-width: 2rem; }
+.meter i { display: block; height: 100%; transition: width .3s ease; }
+.meter .done { background: var(--pass); } .meter .prog { background: var(--skip); }
+.meter .machine { background: var(--machine); } .meter .fail { background: var(--fail); }
+.legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem .6rem; }
+.legend li { display: contents; }
+/* Each count is a button: it opens the test plan filtered to those steps. */
+.legend button { display: inline-flex; align-items: center; gap: .4rem; font: 500 .92rem var(--font); border-radius: 99px; padding: .25rem .75rem; border: 1px solid transparent; cursor: pointer; transition: box-shadow .15s ease; }
+.legend button:hover { box-shadow: 0 0 0 1px currentColor; }
+.legend button[aria-pressed="true"] { box-shadow: 0 0 0 2px currentColor; }
+.legend b { font: 700 1rem var(--font); font-variant-numeric: tabular-nums; }
+.legend .dot { width: .65rem; height: .65rem; border-radius: 99px; }
+.legend .done { background: var(--pass-soft); color: var(--pass); } .legend .done .dot { background: var(--pass); }
+.legend .prog { background: var(--skip-soft); color: var(--skip); } .legend .prog .dot { background: var(--skip); }
+.legend .fail { background: var(--fail-soft); color: var(--fail); } .legend .fail .dot { background: var(--fail); }
+.legend .todo { background: var(--surface); border-color: var(--muted); color: var(--text); } .legend .todo .dot { background: var(--line); border: 1px solid var(--muted); }
+.legend-note { margin: 0; font-size: .82rem; color: var(--muted); }
+.bar-tools { display: flex; flex-wrap: wrap; gap: .5rem .6rem; align-items: center; }
+.bar-tools .start { margin-left: auto; }
+/* Where you are: one link per part; the part you're reading is lit. Scrolls sideways on a phone. */
+.jump { display: flex; gap: .2rem; overflow-x: auto; scrollbar-width: none; margin: 0 -.2rem -.3rem; padding: 0 .2rem .1rem; }
+.jump::-webkit-scrollbar { display: none; }
+.jump a { flex: none; font: 500 .78rem var(--mono); color: var(--muted); text-decoration: none; padding: .3rem .6rem; border-radius: 8px; white-space: nowrap; }
+.jump a:hover { color: var(--text); background: var(--accent-soft); }
+.jump a[aria-current="true"] { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+.jump a[hidden] { display: none; }
+.save { font: .78rem var(--mono); color: var(--muted); }
+.pill { font: 500 .82rem var(--font); color: var(--text); background: none; border: 1px solid var(--line); border-radius: 99px; padding: .28rem .8rem; cursor: pointer; white-space: nowrap; }
+.pill:hover { border-color: var(--accent); }
+.pill[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.pill.start { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; }
+.pill.start:disabled { opacity: .5; cursor: default; }
+@media (max-width: 600px) {
+  .bar { padding-block: .55rem; gap: .45rem; }
+  .meters { padding: .4rem .6rem; gap: .2rem .55rem; }
+  .meters .extra, .legend-note, .bar-tools .save, .bar-tools .totop { display: none; }
+  .legend { gap: .3rem; }
+  .legend button { font-size: .8rem; padding: .2rem .55rem; gap: .3rem; white-space: nowrap; }
+  .legend b { font-size: .9rem; }
+  .bar-tools .start { margin-left: 0; }
+}
+
+/* Parts: order, status, links, features, test plan. */
+.part { margin: 2.2rem 0 0; }
+/* Folding parts read as one list: a thin line between them, closed ones close together. */
+details.part { margin: 0; border-top: 1px solid var(--line); padding: .7rem 0; scroll-margin-top: var(--bar-h, 12rem); }
+details.part[open] { padding-bottom: 1.6rem; }
+.banner + details.part, .bar + details.part { border-top: 0; }
+.part-head { display: flex; align-items: baseline; justify-content: space-between; gap: .7rem; margin-bottom: .7rem; }
+.part-head h2 { font-size: 1.4rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; }
+.banner { border-radius: 10px; padding: .6rem .9rem; margin: 0 0 1rem; background: var(--skip-soft); color: var(--text); font-size: .92rem; }
+.gap { margin: 0 0 1rem; font-size: .92rem; color: var(--muted); }
+.note-box { background: var(--accent-soft); border-radius: 12px; padding: .8rem 1rem; margin: 0 0 1.4rem; font-size: .95rem; }
+.note-box p { margin: .3rem 0; }
+
+/* Your testing order */
+.order { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; counter-reset: ord; }
+.order li { counter-increment: ord; }
+.order a { display: grid; grid-template-columns: 1.6rem 2rem minmax(0, 1fr) auto; gap: .2rem .6rem; align-items: baseline; padding: .5rem .4rem; border-radius: 9px; text-decoration: none; color: var(--text); }
+.order a:hover { background: var(--accent-soft); }
+.order a::before { content: counter(ord); font: 500 .8rem var(--mono); color: var(--muted); text-align: right; }
+.order .ol-letter { font: 700 1.2rem/1 var(--font); color: var(--accent); }
+.order .ol-title { font-weight: 500; min-width: 0; }
+.order .ol-meta { font: .78rem var(--mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.order .batch { font: 500 .72rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: .9rem .4rem .3rem; counter-increment: none; }
+.order-foot { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.order-foot p { margin: 0; font-size: .88rem; color: var(--muted); }
+
+/* Status */
+.status { display: grid; gap: .7rem; }
+.status .now { font-size: 1.05rem; line-height: 1.45; margin: 0; font-weight: 500; text-wrap: pretty; }
+.status ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .3rem; }
+.status .now ul { font-weight: 500; }
+.status .empty { color: var(--muted); font-weight: 400; font-size: 1rem; }
+.status dl { margin: 0; display: grid; gap: .25rem; }
+.status dt { font: 500 .72rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.status dd { margin: 0; }
+.status .meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; font: .78rem var(--mono); color: var(--muted); }
+.status .meta button, .status-edit button { font: 500 .85rem var(--font); border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 99px; padding: .3rem .85rem; cursor: pointer; }
+.status .meta button { margin-left: auto; }
+.status-edit { display: grid; gap: .6rem; }
+.status-edit label { font: 500 .72rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: grid; gap: .35rem; }
+.status-edit .hint { font: .8rem var(--font); letter-spacing: 0; text-transform: none; }
+.status-edit .row { display: flex; gap: .5rem; flex-wrap: wrap; }
+.status-edit button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+
+/* Links */
+.links { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.links a, .links .plain { display: inline-flex; align-items: baseline; gap: .45rem; text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: .4rem .9rem; color: var(--text); font-size: .92rem; }
+.links a:hover { border-color: var(--accent); }
+.links .plain { border-style: dashed; }
+.links small { font: .72rem var(--mono); color: var(--muted); }
+
+/* Collapsible sections share one look: a summary row with a turning arrow. */
+details > summary { list-style: none; cursor: pointer; }
+details > summary::-webkit-details-marker { display: none; }
+.twisty { width: .55rem; height: .55rem; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s ease; flex: none; margin-top: .1rem; }
+details[open] > summary .twisty { transform: rotate(45deg); }
+.fold-head { display: flex; align-items: center; gap: .7rem; }
+.fold-head h2 { font-size: 1.4rem; flex: none; }
+.fold-head .sum { font: .8rem var(--mono); color: var(--muted); margin-left: auto; text-align: right; }
+details.part > summary { padding-block: .3rem; }
+details.part[open] > summary { margin-bottom: .7rem; }
+details.part > summary:hover h2 { color: var(--accent); }
+#tests { scroll-margin-top: 12rem; }
+
+/* Features */
+.feats { list-style: none; padding: 0; margin: .8rem 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.feat { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; gap: .15rem 1rem; align-items: center; padding: .7rem 1rem; border-top: 1px solid var(--line); }
+.feat:first-child { border-top: 0; }
+.feat a { grid-column: 2; color: var(--text); font-weight: 700; text-decoration: none; min-width: 0; }
+.feat a:hover { color: var(--accent); }
+.feat .letter { grid-row: 1 / span 2; grid-column: 1; font: 700 2.1rem/1 var(--font); color: var(--accent); text-align: center; letter-spacing: -.02em; }
+.feat.setup .letter { color: var(--muted); }
+.feat .sub { grid-column: 2 / -1; font: .78rem var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.feat .chip { grid-row: 1; grid-column: 3; }
+
+/* State chips, shared by features, groups and steps. */
+.chip { align-self: start; font: 500 .75rem var(--mono); border-radius: 99px; padding: .22rem .65rem; white-space: nowrap; border: 1px solid var(--line); color: var(--muted); }
+.chip.part-done { background: var(--accent-soft); border-color: transparent; color: var(--text); }
+.chip.done { background: var(--pass-soft); border-color: transparent; color: var(--pass); }
+.chip.failing { background: var(--fail-soft); border-color: transparent; color: var(--fail); }
+.chip.retest, .chip.waiting { background: var(--skip-soft); border-color: transparent; color: var(--skip); }
+.chip.archive { background: var(--machine-soft); border-color: transparent; color: var(--machine); }
+
+/* Test groups: a collapsible band with the group's own You and Machine lines. */
+.group { margin: .8rem 0 0; scroll-margin-top: 7rem; }
+.group > summary { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: .2rem 1rem; align-items: center; background: var(--accent-soft); border-radius: 14px; padding: .8rem 1rem; }
+.group[open] > summary { border-radius: 14px 14px 4px 4px; }
+.group > summary .letter { grid-row: 1 / span 2; font: 700 2.4rem/1 var(--font); color: var(--accent); text-align: center; letter-spacing: -.03em; }
+.group.setup > summary .letter { color: var(--muted); }
+.group > summary h3 { font-size: 1.12rem; margin: 0; min-width: 0; }
+.group > summary .chip { grid-column: 3; grid-row: 1; justify-self: end; }
+.group > summary .twisty { grid-column: 3; grid-row: 2; justify-self: end; margin-right: .3rem; }
+.mini-wrap { grid-column: 2; min-width: 0; }
+.mini { display: grid; grid-template-columns: auto minmax(2rem, 1fr) auto auto minmax(2rem, 1fr) auto; gap: .2rem .45rem; align-items: center; font: .74rem var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.mini .meter { height: 6px; }
+.mini .gm { grid-column: 1 / -1; }
+.mini.no-machine { grid-template-columns: auto minmax(2rem, 1fr) auto; }
+.group-body { padding: .9rem 0 .4rem; display: grid; gap: .6rem; }
+.group-body > p { margin: 0; color: var(--muted); max-width: 62ch; }
+.group-body > p.wait { color: var(--text); background: var(--skip-soft); border-radius: 10px; padding: .55rem .85rem; }
+.group-body .machine-hidden { display: none; font-size: .88rem; }
+.hide-machine .group-body .machine-hidden { display: block; }
+.archive-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; background: var(--machine-soft); border-radius: 10px; padding: .6rem .85rem; font-size: .92rem; }
+.archive-row button { margin-left: auto; }
+.archive-row[hidden] { display: none; }
+/* Archive everything ready, above the test plan. */
+.archive-all { display: flex; flex-wrap: wrap; gap: .5rem .6rem; align-items: center; background: var(--machine-soft); border-radius: 10px; padding: .6rem .85rem; margin: 0 0 1rem; font-size: .92rem; }
+.archive-all .acts { margin-left: auto; display: flex; flex-wrap: wrap; gap: .4rem; }
+.archive-all[hidden] { display: none; }
+/* A machine step you've marked or been asked to retest is yours again, so it stays in view. */
+.hide-machine .step.by-machine:not([data-status]), .hide-machine .group.all-machine { display: none; }
+
+/* Steps */
+ol.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; display: grid; gap: .5rem; }
+.step-main { display: grid; gap: .5rem; min-width: 0; }
+.step[data-status="pass"] { border-color: color-mix(in srgb, var(--pass) 45%, var(--line)); }
+.step[data-status="fail"] { border-color: var(--fail); background: var(--fail-soft); }
+.step[data-status="skip"] { opacity: .78; }
+.step[data-status="retest"] { border-color: var(--skip); }
+.step.by-machine:not([data-status]) { background: var(--bg); }
+.step-top { display: grid; grid-template-columns: auto 1fr auto; gap: .2rem .7rem; align-items: start; }
+.sid { font: 500 .8rem var(--mono); color: var(--muted); padding-top: .2rem; }
+.step h4 { font-size: 1rem; margin: 0; font-weight: 700; min-width: 0; }
+.passed-tag { display: none; font: 500 .75rem var(--mono); color: var(--pass); white-space: nowrap; padding-top: .2rem; }
+.do, .expect, .step-top .where { margin: 0; font-size: .95rem; min-width: 0; grid-column: 2 / -1; }
+.expect { color: var(--muted); }
+.expect strong { color: var(--text); font-weight: 500; }
+/* A passed step folds to one line; tap it to open again. */
+.step.folded { padding-block: .55rem; cursor: pointer; }
+.step.folded .passed-tag { display: block; }
+.step.folded .where, .step.folded .do, .step.folded .expect, .step.folded .controls, .step.folded .dates, .step.folded textarea, .step.folded .machine-note, .step.folded .retest-note, .step.folded .shot { display: none; }
+.controls { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.controls button { font: 500 .85rem var(--font); border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 99px; padding: .32rem .85rem; cursor: pointer; }
+.controls button:hover { border-color: var(--accent); }
+.controls button[aria-pressed="true"][data-v="pass"], .big[aria-pressed="true"][data-fv="pass"] { background: var(--pass); border-color: var(--pass); color: var(--surface); }
+.controls button[aria-pressed="true"][data-v="fail"], .big[aria-pressed="true"][data-fv="fail"] { background: var(--fail); border-color: var(--fail); color: var(--surface); }
+.controls button[aria-pressed="true"][data-v="skip"], .big[aria-pressed="true"][data-fv="skip"] { background: var(--skip); border-color: var(--skip); color: var(--surface); }
+.controls .show { margin-left: auto; border-color: var(--accent); color: var(--accent); }
+.controls .show[aria-expanded="true"] { background: var(--accent); color: var(--surface); }
+textarea { width: 100%; box-sizing: border-box; min-height: 2.4rem; resize: vertical; font: .92rem/1.45 var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: .45rem .65rem; }
+.dates { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; font: .78rem var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; align-items: center; }
+.dates b { color: var(--text); font-weight: 500; }
+.machine-note { margin: 0; font-size: .88rem; color: var(--muted); }
+.step[data-status="retest"] .machine-note { display: none; }   /* asked to retest: it's yours, whatever the machine says */
+.retest-note { margin: 0; font-size: .9rem; background: var(--skip-soft); border-radius: 8px; padding: .4rem .7rem; }
+.who { display: inline-flex; align-items: center; gap: .35rem; font: 500 .75rem var(--mono); border-radius: 99px; padding: .15rem .6rem; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.who.machine { background: var(--machine-soft); border-color: transparent; color: var(--machine); }
+.who.phone, .who.live, .who.device { color: var(--text); }
+
+/* Pictures */
+.shot { margin: 0; display: grid; gap: .45rem; min-width: 0; }
+.shot[hidden] { display: none; }
+.shot img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); cursor: zoom-in; }
+.shot figcaption { font: .78rem var(--mono); color: var(--muted); display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: center; }
+.linkish { font: inherit; color: var(--text); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.do:has(ul.marks), .expect:has(ul.marks) { --hang: 1.6rem; padding-left: var(--hang); }
+ul.marks { list-style: none; padding: 0; margin: .35rem 0 0 calc(-1 * var(--hang)); display: grid; gap: .3rem; }
+ul.marks li { display: grid; grid-template-columns: var(--hang) minmax(0, 1fr); align-items: start; }
+ul.marks .num { margin: .18em 0 0; vertical-align: 0; justify-self: start; }
+.expect ul.marks li > span:last-child { color: var(--muted); }
+.num { display: inline-flex; align-items: center; justify-content: center; min-width: 1.35em; height: 1.35em; padding: 0 .2em; box-sizing: border-box; border-radius: 99px; background: var(--mark); color: #fff; font: 700 .72em/1 var(--font); vertical-align: .12em; margin: 0 .1em; }
+.step.open { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) {
+  .step.open { grid-template-columns: minmax(0, 1fr) minmax(260px, 44%); column-gap: 1.4rem; align-items: start; }
+  .step.open .shot { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 7rem); }
+}
+#lightbox { padding: 0; border: 0; background: transparent; max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; overflow: auto; }
+#lightbox::backdrop { background: rgb(20 23 18 / .86); }
+#lightbox .lb-inner { min-height: 100%; display: grid; place-items: center; padding: 16px; box-sizing: border-box; }
+#lightbox img { display: block; max-width: min(100%, 1354px); max-height: calc(100vh - 32px); width: auto; height: auto; border-radius: 12px; }
+.x { position: fixed; z-index: 2; top: max(14px, env(safe-area-inset-top, 0px)); right: max(14px, env(safe-area-inset-right, 0px)); width: 44px; height: 44px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 400 1.6rem/1 var(--font); cursor: pointer; display: grid; place-items: center; box-shadow: 0 2px 10px rgb(0 0 0 / .25); }
+
+/* One step at a time */
+#focus { padding: 0; border: 0; max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; background: var(--bg); color: var(--text); }
+#focus::backdrop { background: var(--bg); }
+.fx { max-width: 720px; margin: 0 auto; min-height: 100%; box-sizing: border-box; display: grid; grid-template-rows: auto 1fr auto; gap: 1rem;
+  padding: max(18px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.fx-top { display: flex; align-items: center; gap: .8rem; padding-right: 3.2rem; }
+.fx-count { font: 500 .8rem var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.fx-top .meter { flex: 1; }
+.fx-body { display: grid; gap: .8rem; align-content: start; min-width: 0; }
+.fx-group { font: 500 .78rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.fx-body h2 { font-size: 1.45rem; line-height: 1.25; }
+.fx-body .sid { font-size: .9rem; margin-right: .4rem; }
+.fx-body .do, .fx-body .expect { font-size: 1.02rem; }
+.fx-body .shot img { max-height: 46vh; width: auto; max-width: 100%; justify-self: start; }
+.fx-act { display: grid; gap: .7rem; }
+.fx-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.big { font: 700 1.05rem var(--font); border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 14px; padding: .9rem .5rem; cursor: pointer; }
+.big:hover { border-color: var(--accent); }
+.fx-nav { display: flex; gap: .5rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.fx-nav .keys { font: .75rem var(--mono); color: var(--muted); }
+.fx-done { text-align: center; display: grid; gap: .8rem; justify-items: center; padding-top: 12vh; }
+.fx-done h2 { font-size: 1.8rem; }
+
+/* Archived groups, kept at the bottom. */
+.archived { margin-top: 2rem; }
+.archived ul { margin: .6rem 0 0; padding-left: 1.2rem; color: var(--muted); font-size: .92rem; display: grid; gap: .2rem; }
+/* Phone: group headers stack (title, chip, then the two lines), and the order list puts times under titles. */
+@media (max-width: 600px) {
+  .group > summary { grid-template-columns: 2.2rem minmax(0, 1fr) auto; padding: .7rem .8rem; gap: .25rem .7rem; }
+  .group > summary .letter { font-size: 1.9rem; grid-row: 1 / span 3; align-self: start; }
+  .group > summary .chip { grid-column: 2; grid-row: 2; justify-self: start; }
+  .group > summary .twisty { grid-column: 3; grid-row: 1; }
+  .mini-wrap { grid-column: 2 / -1; grid-row: 3; }
+  .mini, .mini.no-machine { grid-template-columns: auto minmax(2rem, 1fr) auto; }
+  .order a { grid-template-columns: 1.3rem 1.6rem minmax(0, 1fr); }
+  .order .ol-meta { grid-column: 3; }
+  .fx-buttons .big { padding: .8rem .3rem; }
+}
+footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
+/* Counts beside a section's name in the nav */
+.jn { display: inline-flex; gap: .25rem; margin-left: .2rem; }
+.jn:empty { display: none; }
+.jn b { font: 500 .7rem var(--mono); border-radius: 99px; padding: 0 .4rem; background: var(--bg); border: 1px solid var(--line); color: var(--text); }
+.jn b.bad { background: var(--fail-soft); border-color: transparent; color: var(--fail); }
+.rail { display: none; }
+
+/* Wide screens: the nav and the buttons move to a sticky rail on the left, and the bar becomes one row. */
+@media (min-width: 960px) {
+  .wrap { max-width: calc(860px + 13rem); display: grid; grid-template-columns: 11rem minmax(0, 1fr); column-gap: 2rem; align-items: start; }
+  .wrap > * { grid-column: 2; }
+  .wrap > .rail { display: block; grid-column: 1; grid-row: 1 / span 40; align-self: stretch; }
+  .rail-in { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1.2rem); display: grid; gap: 1.2rem; padding-top: 2.6rem; }
+  .rail .jump { flex-direction: column; overflow: visible; margin: 0; padding: 0; gap: .1rem; border-left: 1px solid var(--line); }
+  .rail .jump a { font-size: .82rem; padding: .4rem .7rem; border-radius: 0 8px 8px 0; display: flex; align-items: center; justify-content: space-between; margin-left: -1px; border-left: 2px solid transparent; }
+  .rail .jump a[aria-current="true"] { box-shadow: none; border-left-color: var(--accent); }
+  .rail .bar-tools { flex-direction: column; align-items: stretch; gap: .45rem; }
+  .rail .bar-tools .pill { text-align: center; }
+  .rail .bar-tools .start { margin-left: 0; order: -1; padding-block: .5rem; }
+  .rail .bar-tools .totop { display: none; }
+  .rail .bar-tools .save { order: 9; text-align: center; font-size: .72rem; }
+  .bar { padding-block: .6rem; gap: 0; }
+  .progress { display: flex; align-items: center; gap: .9rem; }
+  .meters { flex: 1 1 18rem; padding: .35rem .7rem; gap: .1rem .6rem; }
+  .meters .extra, .legend-note { display: none; }
+  .legend { flex-wrap: nowrap; gap: .4rem; }
+  .legend button { padding: .22rem .65rem; font-size: .86rem; white-space: nowrap; }
+}
+/* Where to do a step: a coloured banner from the step's {place} tag and PROJECT.places */
+.where { margin: 0 0 .1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .45rem; font-size: .88rem; }
+.where-k { font: 500 .72rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.place { display: inline-flex; align-items: baseline; gap: .45rem; border-radius: 8px; padding: .22rem .6rem; background: var(--bg); border: 1px solid var(--line); color: var(--text); }
+.place b { font-weight: 700; }
+.place code { font: .75rem var(--mono); opacity: .8; }
+.place.t1 { background: var(--machine-soft); border-color: transparent; color: var(--machine); }
+.place.t2 { background: var(--pass-soft); border-color: transparent; color: var(--pass); }
+.place.t3 { background: var(--skip-soft); border-color: transparent; color: var(--skip); }
+.where .then { color: var(--muted); font-size: .8rem; }
+.fx-body .where { font-size: 1rem; }
+.fx-body .place { padding: .35rem .75rem; }
+
+/* Moving on in the one-step view: a big tick, then the step slides away */
+.fx-tick { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 3; }
+.fx-tick span { width: 9rem; height: 9rem; border-radius: 50%; display: grid; place-items: center; font: 700 5rem/1 var(--font); color: var(--surface); background: var(--pass); box-shadow: 0 18px 50px rgb(0 0 0 / .25); opacity: 0; }
+.fx-tick.skip span { background: var(--skip); font-size: 3.6rem; }
+.fx-tick.go span { animation: tick-pop .75s ease-out both; }
+@keyframes tick-pop { 0% { opacity: 0; transform: scale(.5); } 22% { opacity: 1; transform: scale(1.06); } 34% { transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: scale(.96); } }
+.fx.out-l .fx-body, .fx.out-l .fx-act { animation: out-l .24s ease-in both; }
+.fx.out-r .fx-body, .fx.out-r .fx-act { animation: out-r .24s ease-in both; }
+.fx.in-r .fx-body, .fx.in-r .fx-act { animation: in-r .32s cubic-bezier(.2, .8, .2, 1) both; }
+.fx.in-l .fx-body, .fx.in-l .fx-act { animation: in-l .32s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes out-l { to { opacity: 0; transform: translateX(-18%); } }
+@keyframes out-r { to { opacity: 0; transform: translateX(18%); } }
+@keyframes in-r { from { opacity: 0; transform: translateX(22%); } }
+@keyframes in-l { from { opacity: 0; transform: translateX(-22%); } }
+#focus { overflow-x: hidden; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .fx-tick.go span { animation-duration: .5s; } .fx.out-l .fx-body, .fx.out-l .fx-act, .fx.out-r .fx-body, .fx.out-r .fx-act, .fx.in-r .fx-body, .fx.in-r .fx-act, .fx.in-l .fx-body, .fx.in-l .fx-act { animation: none; } }
+/* Fixes: what testing turned up, with where each one stands (store collection fixes) */
+.fixes { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.fix { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .45rem .8rem; }
+.fix .fn { grid-row: 1 / span 4; font: 700 1.5rem/1 var(--font); color: var(--accent); min-width: 1.4rem; text-align: center; }
+.fix-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .6rem; }
+/* Titles that open and close: fix cards, and passed steps once opened */
+.fix-head[data-fix-more], .step.expanded[data-status="pass"] .step-top h4 { cursor: pointer; }
+.fix-head[data-fix-more]:hover h3, .step.expanded[data-status="pass"] .step-top h4:hover { color: var(--accent); }
+.fix-head h3 { font-size: 1.02rem; margin: 0; flex: 1 1 14rem; }
+.fix-detail { font-size: .93rem; color: var(--muted); min-width: 0; }
+.fix-detail p, .fix-detail ul { margin: 0; } .fix-detail ul { padding-left: 1.1rem; display: grid; gap: .2rem; }
+.fix-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .8rem; font: .78rem var(--mono); color: var(--muted); }
+.fix-foot .steps a { color: var(--text); text-underline-offset: 3px; }
+.fix-foot .acts { margin-left: auto; display: flex; gap: .4rem; flex-wrap: wrap; }
+.fix-foot .acts a, .fix-foot .acts button { font: 500 .85rem var(--font); text-decoration: none; }
+.fix-state { font: 500 .74rem var(--mono); border-radius: 99px; padding: .18rem .6rem; white-space: nowrap; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+.fix-state.doing { background: var(--machine-soft); border-color: transparent; color: var(--machine); }
+.fix-state.ready { background: var(--skip-soft); border-color: transparent; color: var(--skip); }
+.fix-state.done { background: var(--pass-soft); border-color: transparent; color: var(--pass); }
+.fix.is-done { opacity: .75; }
+.fix:not(.expanded) .fix-detail, .fix:not(.expanded) .fix-tests, .fix:not(.expanded) .fix-meta { display: none; }
+.fix:not(.expanded) .fn { grid-row: 1 / span 2; }
+.fix-more { font: 500 .8rem var(--mono); color: var(--muted); background: none; border: 0; padding: .2rem 0; cursor: pointer; display: inline-flex; align-items: center; gap: .45rem; }
+.fix-more:hover { color: var(--text); }
+.fix-more .twisty { width: .45rem; height: .45rem; margin-top: 0; }
+.fix.expanded .fix-more .twisty { transform: rotate(45deg); }
+.fix .session { font: .76rem var(--mono); color: var(--muted); }
+
+.fix-divider { list-style: none; font: 500 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 1rem 0 .1rem; border-top: 1px solid var(--line); margin-top: .4rem; }
+.fix-tests { grid-column: 2; display: grid; gap: .35rem; min-width: 0; }
+.fix-tests .ft-head { margin: 0; font: 500 .78rem var(--mono); color: var(--text); }
+.fix-tests ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.fix-tests li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .1rem .6rem; align-items: start; background: var(--bg); border-radius: 9px; padding: .45rem .65rem; font-size: .9rem; }
+.fix-tests li.by-machine { opacity: .85; }
+.fix-tests .sid { font: 600 .82rem var(--mono); color: var(--accent); padding: 0; }
+.fix-tests .tw small { display: block; font: .74rem var(--mono); color: var(--muted); }
+.fix-tests .tw-tags { grid-column: 2; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.tstate { font: 500 .72rem var(--mono); border-radius: 99px; padding: .12rem .55rem; border: 1px solid var(--line); color: var(--muted); }
+.tstate.retest { background: var(--skip-soft); border-color: transparent; color: var(--skip); }
+.tstate.pass { background: var(--pass-soft); border-color: transparent; color: var(--pass); }
+.tstate.fail { background: var(--fail-soft); border-color: transparent; color: var(--fail); }
+.fix-head, .fix-detail, .fix-foot { grid-column: 2; }
+
+/* Show only passed, failed or skipped steps */
+.filters { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: 0 0 .9rem; }
+.filters .fl { font: 500 .72rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: .2rem; }
+.filters .pill b { font-variant-numeric: tabular-nums; margin-left: .2rem; }
+.filters .pill[data-f="fail"][aria-pressed="true"] { background: var(--fail); border-color: var(--fail); }
+.filters .pill[data-f="skip"][aria-pressed="true"] { background: var(--skip); border-color: var(--skip); }
+.filters .pill[data-f="retest"][aria-pressed="true"] { background: var(--skip); border-color: var(--skip); }
+#plan[data-filter] .step.filtered, #plan[data-filter] .group.filtered { display: none; }
+/* A filter shows every step it matches, even ones "Only my steps" would hide. */
+#plan[data-filter] .step.by-machine:not(.filtered) { display: grid; }
+#plan[data-filter] .group.all-machine:not(.filtered) { display: block; }
+.filter-empty { color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <aside class="rail" aria-label="Sections and testing"><div class="rail-in"></div></aside>
+<!-- PROJECT:INTRO -->
+  <p class="kicker">Project · Workbench</p>
+  <h1>Project <em>workbench</em></h1>
+  <p class="lead">This project’s own workbench: where it stands, links to the key documents, and the test plan.</p>
+<!-- /PROJECT:INTRO -->
+
+  <div class="bar">
+    <div class="progress" role="status" aria-live="polite">
+      <div class="meters">
+        <span class="who-l you">You</span>
+        <div class="meter" aria-hidden="true"><i class="done" id="m-you"></i><i class="fail" id="m-fail"></i><i class="prog" id="m-prog"></i></div>
+        <span class="n" id="n-you">…</span>
+        <span class="who-l bot">Machine</span>
+        <div class="meter" aria-hidden="true"><i class="machine" id="m-machine"></i><i class="fail" id="m-mfail"></i></div>
+        <span class="n" id="n-machine">…</span>
+      </div>
+      <ul class="legend">
+        <li><button type="button" class="todo" data-jump="left" aria-pressed="false"><span class="dot" aria-hidden="true"></span><b id="c-todo">0</b> Left for you</button></li>
+        <li><button type="button" class="done" data-jump="pass" aria-pressed="false"><span class="dot" aria-hidden="true"></span><b id="c-done">0</b> Passed</button></li>
+        <li><button type="button" class="fail" data-jump="fail" aria-pressed="false"><span class="dot" aria-hidden="true"></span><b id="c-fail">0</b> Failed</button></li>
+        <li><button type="button" class="prog" data-jump="skip" aria-pressed="false"><span class="dot" aria-hidden="true"></span><b id="c-skip">0</b> Skipped</button></li>
+      </ul>
+      <p class="legend-note" id="c-note">Counting the test steps…</p>
+    </div>
+    <div class="bar-tools">
+      <span class="save" id="save">Loading saved results…</span>
+      <button type="button" class="pill" id="only-me" aria-pressed="true">Only my steps</button>
+      <button type="button" class="pill totop" id="totop">↑ Top</button>
+      <button type="button" class="pill start" id="start-bar">Start testing</button>
+    </div>
+    <nav class="jump" aria-label="Sections of this page">
+      <a href="#order-part">Testing order</a>
+      <a href="#status-part">Status</a>
+      <a href="#fixes-part" hidden>Fixes <span class="jn" id="jn-fixes"></span></a>
+      <a href="#links-part">Links</a>
+      <a href="#feats-wrap">Features</a>
+      <a href="#tests">Test plan <span class="jn" id="jn-tests"></span></a>
+    </nav>
+  </div>
+
+  <div class="banner" id="offline" hidden></div>
+
+  <details class="part" id="order-part">
+    <summary class="fold-head"><span class="twisty" aria-hidden="true"></span><h2 id="h-order">Your testing order</h2></summary>
+    <div class="card">
+      <ol class="order" id="order"><li class="gap">Working out the order…</li></ol>
+      <div class="order-foot">
+        <p id="order-note">Quickest first, grouped by what you need. Set-up comes first and clean-up last.</p>
+        <button type="button" class="pill start" id="start">Start testing</button>
+      </div>
+    </div>
+  </details>
+
+  <details class="part" id="status-part">
+    <summary class="fold-head"><span class="twisty" aria-hidden="true"></span><h2 id="h-status">Status</h2></summary>
+    <div class="card status" id="status">
+      <div class="now" id="st-now"><p class="empty">Loading the status…</p></div>
+      <dl id="st-next-wrap" hidden><dt>Next up</dt><dd id="st-next"></dd></dl>
+      <div class="meta"><span id="st-meta"></span><button type="button" id="st-edit" hidden>Edit status</button></div>
+    </div>
+    <form class="card status status-edit" id="status-form" hidden>
+      <label for="st-now-in">Status <span class="hint">One point per line.</span><textarea id="st-now-in" rows="4" required></textarea></label>
+      <label for="st-next-in">Next up <span class="hint">One point per line.</span><textarea id="st-next-in" rows="3"></textarea></label>
+      <div class="row"><button type="submit" class="primary">Save status</button><button type="button" id="st-cancel">Cancel</button></div>
+    </form>
+  </details>
+
+  <details class="part" id="fixes-part" hidden>
+    <summary class="fold-head"><span class="twisty" aria-hidden="true"></span><h2 id="h-fixes">Fixes</h2><span class="sum" id="fixes-sum"></span></summary>
+    <ul class="fixes" id="fixes"></ul>
+  </details>
+
+  <details class="part" id="links-part">
+    <summary class="fold-head"><span class="twisty" aria-hidden="true"></span><h2 id="h-links">Links</h2></summary>
+    <ul class="links" id="links"></ul>
+  </details>
+
+  <details class="part" id="feats-wrap">
+    <summary class="fold-head"><span class="twisty" aria-hidden="true"></span><h2>Features</h2><span class="sum" id="feats-sum"></span></summary>
+    <ul class="feats" id="feats"></ul>
+  </details>
+
+  <details class="part" id="tests">
+    <summary class="fold-head"><span class="twisty" aria-hidden="true"></span><h2 id="h-tests">Test plan</h2><span class="sum" id="tests-sum"></span></summary>
+    <p class="lead" id="plan-lead"></p>
+    <p class="gap" id="gap"></p>
+<!-- PROJECT:BEFORE -->
+<!-- /PROJECT:BEFORE -->
+    <div class="archive-all" id="archive-all" hidden></div>
+    <div class="filters" role="group" aria-label="Show only steps you marked" id="filters"></div>
+    <p class="filter-empty" id="filter-empty" hidden></p>
+    <div id="plan"></div>
+    <details class="archived" id="archived" hidden>
+      <summary class="fold-head"><span class="twisty" aria-hidden="true"></span><h2>Archived</h2><span class="sum" id="archived-sum"></span></summary>
+      <ul id="archived-list"></ul>
+    </details>
+    <p class="gap" id="source"></p>
+  </details>
+
+  <dialog id="lightbox" aria-label="Annotated screenshot, full size">
+    <button type="button" class="x" id="lb-close" aria-label="Close">×</button>
+    <div class="lb-inner"><img id="lb-img" alt=""></div>
+  </dialog>
+
+  <dialog id="focus" aria-label="Test one step at a time">
+    <button type="button" class="x" id="fx-close" aria-label="Close">×</button>
+    <div class="fx" id="fx"></div>
+    <div class="fx-tick" id="fx-tick" aria-hidden="true"><span></span></div>
+  </dialog>
+
+  <footer id="footer"></footer>
+</div>
+
+<script>
+/* PROJECT:CONFIG */
+const PROJECT = {
+  name: 'Project',
+  repo: '',                       // GitHub address, or '' when there isn't one
+  links: [],                      // [label, address or null, note]
+  storageKey: 'project-workbench',// this device's copy of your marks
+  machine: 'an automated test',   // what "Machine" means here, for tooltips
+  planIntro: '',                  // one or two sentences above the test plan
+  source: 'docs/workbench.html',
+  places: {},                     // optional: {key: {label, url, tone 1-3}} for a step's {key} or {key+key} tag
+  folder: '',                     // this project's folder on the Mac, for "Start in Claude" on a fix
+  workbench: '',                  // this page's own claude.ai address, quoted in fix prompts
+  short: '',                      // short project name for session titles (defaults to name)
+  owner: '',                      // who marks the steps, as named in prompts and the store (defaults to 'the owner')
+};
+/* /PROJECT:CONFIG */
+const OWNER = PROJECT.owner || 'the owner';
+
+// ---------------------------------------------------------------- reading TESTING.md
+// The test plan is TESTING.md, published next to this page as testing.md. Each "## X. Title" section is a
+// group; its table rows (Step | What | Do | You should see | Built | PR | Tested | Result | Note | Who tests |
+// Machine result) are the steps. A line "Time: about N min" in a group overrides the time estimate.
+// "## Archive" holds archived groups as "### …" headings; they're listed at the bottom, not tested.
+let PLAN = [], ARCHIVED = [], MD_UPDATED = '';
+const BUILT = {}, MD = {}, WHO = {}, SHOTS = {}, WHERE = {};
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const inline = (s) => esc(s)
+  .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>')
+  .replace(/\[(\d{1,2})\]/g, '<span class="num" role="img" aria-label="($1)">$1</span>');
+function rich(cell) {
+  const parts = cell.split(/\s*\[(\d{1,2})\]\s*/);
+  if (parts.length < 3) return inline(cell);
+  const lead = parts[0].trim();
+  let items = '';
+  for (let i = 1; i < parts.length; i += 2) items += `<li><span class="num" role="img" aria-label="(${parts[i]})">${parts[i]}</span><span>${inline(parts[i + 1].trim())}</span></li>`;
+  return `${lead ? `<span>${inline(lead)}</span>` : ''}<ul class="marks">${items}</ul>`;
+}
+function parseTesting(md) {
+  const plan = [];
+  const lu = md.match(/^\*\*Last updated:\*\*\s*(.+)$/m);
+  MD_UPDATED = lu ? lu[1].trim() : '';
+  ARCHIVED = [];
+  for (const part of md.split(/^## /m).slice(1)) {
+    const [head, ...lines] = part.split('\n');
+    if (/^archive/i.test(head.trim())) {
+      lines.forEach((l) => { const m = l.match(/^###\s+(.+)$/); if (m) ARCHIVED.push(m[1].trim()); });
+      continue;
+    }
+    const m = head.match(/^([A-Z])\.\s+(.*)$/);
+    if (!m) continue;
+    const notFeature = /not a feature/i.test(m[2]);
+    const title = m[2].replace(/\s*\((set-up, )?not a feature\)\s*$/i, '');
+    const g = { id: m[1], title, feature: !notFeature, setup: notFeature && !/clean/i.test(title), cleanup: notFeature && /clean/i.test(title), intro: '', wait: '', time: null, steps: [] };
+    const prose = [];
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (line.startsWith('|')) {
+        const c = line.slice(1, line.endsWith('|') ? -1 : undefined).split('|').map((x) => x.trim());
+        if (!/^[A-Z]\d+$/.test(c[0] || '')) continue;
+        const [id, what, doIt, see, built, pr, tested, result, note, who, machine] = c;
+        WHO[id] = { who: (who || '').trim(), machine: (machine || '').trim() };
+        // A Do cell may start with {place} or {place+place}: where the step happens, shown as a banner.
+        const wm = (doIt || '').match(/^\s*\{([\w+\s-]+)\}\s*/);
+        if (wm) WHERE[id] = wm[1].split('+').map((x) => x.trim()).filter(Boolean);
+        g.steps.push({ id, what: inline(what), doIt: rich(wm ? doIt.slice(wm[0].length) : doIt), see: rich(see) });
+        const n = (pr || '').replace(/[`#\s]/g, '');
+        const bd = (built || '').match(/\d{4}-\d{2}-\d{2}/g);   // a step rebuilt later lists two dates; the latest counts
+        BUILT[id] = [bd ? bd[bd.length - 1] : (built || ''), /^\d+$/.test(n) ? Number(n) : n];
+        MD[id] = { result: (result || '').toLowerCase(), tested: tested || '', note: note || '' };
+      } else if (line.startsWith('>')) {
+        g.wait = inline(line.replace(/^>\s*/, ''));
+      } else if (/^!\[/.test(line)) {
+        const s = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)/);
+        if (s) s[1].split(/[,\s]+/).filter((x) => /^[A-Z]\d+$/.test(x)).forEach((id) => { SHOTS[id] = s[2]; });
+      } else if (/^time:/i.test(line)) {
+        const t = line.match(/(\d+)\s*min/i); if (t) g.time = Number(t[1]);
+      } else if (line && !line.startsWith('<') && !line.startsWith('#') && !/^\*\*Pictures\*\*/.test(line) && !/^Left to right/.test(line)) {
+        prose.push(line);
+      }
+    }
+    g.intro = prose.length ? inline(prose[0]) : '';
+    if (g.steps.length) plan.push(g);
+  }
+  return plan;
+}
+
+// ---------------------------------------------------------------- who tests, and how long it takes
+// Kinds: machine; automatable ("for now"); judge; phone, device, live (need the real thing).
+// Both spellings work: "You (judge)" and "Me, to judge".
+function kindOf(id) {
+  const w = WHO[id]?.who || '';
+  if (/^machine/i.test(w)) return 'machine';
+  const k = (w.match(/\((\w+)\)/) || [])[1];
+  if (k) return k.toLowerCase();
+  if (/for now/i.test(w)) return 'automatable';
+  if (/judge/i.test(w)) return 'judge';
+  if (/device|phone/i.test(w)) return 'device';
+  return w ? 'judge' : 'automatable';
+}
+const MINUTES = { automatable: 1, judge: 2, phone: 3, device: 3, live: 3, machine: 1 };
+const PLACE = { phone: 'phone', device: 'phone', live: 'live' };            // anything else is at your desk
+const PLACE_LABEL = { desk: 'At your desk', live: 'On the live site', phone: 'On the phone' };
+const WHO_LABEL = { live: 'You · on the live site', phone: 'You · on the phone', device: 'You · on the device', judge: 'You · to judge', automatable: 'You · for now' };
+const WHO_TIP = { live: 'Needs the live site or service', phone: 'Needs a real phone', device: 'Needs the real device or your own data', judge: 'A person has to judge how it looks, feels or reads', automatable: 'A test could do this later; until then it needs you' };
+
+// ---------------------------------------------------------------- results and what counts as yours
+const results = {};   // id -> {status: pass|fail|skip|retest|null, note, at, by}
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const st = (id) => results[id]?.status || null;
+const marked = (id) => ['pass', 'fail', 'skip'].includes(st(id));
+// A machine step is covered while its last automated run passed, unless you've marked it yourself.
+const byMachine = (id) => kindOf(id) === 'machine' && /^pass/i.test(WHO[id]?.machine || '');
+const mine = (id) => !byMachine(id) || !!st(id);
+const left = (id) => mine(id) && (!st(id) || st(id) === 'retest');
+const allIds = () => PLAN.flatMap((g) => g.steps.map((s) => s.id));
+const day = (iso) => !iso ? '–' : new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const stamp = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+const pct = (k, of) => (of ? k / of * 100 : 0) + '%';
+let archiveReq = {};  // letter -> {status, at}
+
+function groupState(g) {
+  const ids = g.steps.map((s) => s.id);
+  const my = ids.filter(mine), lefts = ids.filter(left);
+  const machineAll = ids.filter((id) => kindOf(id) === 'machine');
+  const s = {
+    ids, mine: my.length, left: lefts.length,
+    pass: my.filter((id) => st(id) === 'pass').length,
+    prog: my.filter((id) => ['fail', 'skip'].includes(st(id))).length,
+    fails: ids.filter((id) => st(id) === 'fail').length,
+    retest: ids.filter((id) => st(id) === 'retest').length,
+    mTotal: machineAll.length, mPass: ids.filter(byMachine).length,
+    mFail: machineAll.filter((id) => /^fail/i.test(WHO[id]?.machine || '')).length,
+    allMachine: ids.every(byMachine),
+    minutes: g.time ?? lefts.reduce((n, id) => n + (MINUTES[kindOf(id)] || 2), 0),
+    place: lefts.some((id) => PLACE[kindOf(id)] === 'phone') ? 'phone' : lefts.some((id) => PLACE[kindOf(id)] === 'live') ? 'live' : 'desk',
+  };
+  s.done = ids.every((id) => st(id) === 'pass' || (byMachine(id) && !st(id)));
+  s.ready = g.feature && s.done && ids.length > 0;
+  s.requested = archiveReq[g.id]?.status === 'requested';
+  return s;
+}
+function chipFor(g, s) {
+  if (s.requested) return ['archive', 'Archive requested'];
+  if (s.fails) return ['failing', s.fails === 1 ? '1 fail' : `${s.fails} fails`];
+  if (s.retest) return ['retest', 'Retest'];
+  if (s.ready) return ['archive', 'Ready to archive'];
+  if (s.done) return ['done', g.feature ? 'Tested' : 'Done'];
+  if (/^wait/i.test((g.wait || '').replace(/<[^>]+>/g, ''))) return ['waiting', 'Waiting for a fix'];
+  if (s.left) return [s.pass || s.prog ? 'part-done' : '', `${s.left} left`];
+  return ['done', 'Covered'];
+}
+const mins = (n) => n < 1 ? '' : `~${n} min`;
+
+// Your testing order: retests first, then set-up, then batches by place (quickest batch first,
+// quickest group first within it), then clean-up last.
+function orderedGroups() {
+  const live = PLAN.filter((g) => groupState(g).left > 0).map((g) => ({ g, s: groupState(g) }));
+  const retest = live.filter((x) => x.s.retest);
+  const rest = live.filter((x) => !x.s.retest);
+  const setup = rest.filter((x) => x.g.setup), clean = rest.filter((x) => x.g.cleanup);
+  const feats = rest.filter((x) => !x.g.setup && !x.g.cleanup);
+  const byTime = (a, b) => a.s.minutes - b.s.minutes || a.g.id.localeCompare(b.g.id);
+  const batches = ['desk', 'live', 'phone'].map((p) => ({ place: p, items: feats.filter((x) => x.s.place === p).sort(byTime) }))
+    .filter((b) => b.items.length)
+    .sort((a, b) => a.items.reduce((n, x) => n + x.s.minutes, 0) - b.items.reduce((n, x) => n + x.s.minutes, 0));
+  const out = [];
+  if (retest.length) out.push({ batch: 'Retest first: fixed since you failed them', items: retest.sort(byTime) });
+  if (setup.length) out.push({ batch: 'Set-up', items: setup });
+  batches.forEach((b) => out.push({ batch: PLACE_LABEL[b.place], items: b.items }));
+  if (clean.length) out.push({ batch: 'Clean-up, last', items: clean });
+  return out;
+}
+function renderOrder() {
+  const batches = orderedGroups();
+  const total = batches.reduce((n, b) => n + b.items.reduce((m, x) => m + x.s.minutes, 0), 0);
+  if (!batches.length) {
+    $('#order').innerHTML = '<li class="gap">Nothing left for you. Everything built has been tested or is covered by automated tests.</li>';
+    $('#order-note').textContent = '';
+  } else {
+    $('#order').innerHTML = batches.map((b) => `<li class="batch">${esc(b.batch)}</li>` + b.items.map(({ g, s }) =>
+      `<li><a href="#g-${g.id}" data-open="${g.id}"><span class="ol-letter">${g.id}</span><span class="ol-title">${esc(g.title)}</span><span class="ol-meta">${s.left} ${s.left === 1 ? 'step' : 'steps'} · ${mins(s.minutes)}</span></a></li>`).join('')).join('');
+    $('#order-note').textContent = `About ${total} minutes in all. Quickest first, grouped by what you need. The times are estimates from the kind of step.`;
+  }
+  const n = focusQueue().length;
+  ['#start', '#start-bar'].forEach((sel) => { $(sel).disabled = !n; $(sel).textContent = n ? `Start testing · ${n}` : 'All done'; });
+}
+
+// ---------------------------------------------------------------- the test plan
+const builtIn = (ref) => !ref ? '' : typeof ref === 'number' && PROJECT.repo ? `<a href="${PROJECT.repo}/pull/${ref}">#${ref}</a>` : `<code>${esc(ref)}</code>`;
+function whoChip(id) {
+  const k = kindOf(id);
+  if (k === 'machine') {
+    const [res, date] = (WHO[id]?.machine || '').split(/\s+/);
+    return `<span class="who machine" title="${esc(PROJECT.machine)} covers this step">Machine · ${res ? res.toLowerCase() + 'ed' : 'not run'}${date ? ' ' + day(date) : ''}</span>`;
+  }
+  return WHO[id]?.who ? `<span class="who ${k}" title="${WHO_TIP[k] || ''}">${WHO_LABEL[k] || 'You'}</span>` : '';
+}
+function miniBar(s) {
+  const you = `<span class="who-l you">You</span><span class="meter"><i class="done" style="width:${pct(s.pass, s.mine)}"></i><i class="prog" style="width:${pct(s.prog, s.mine)}"></i></span><span>${s.pass}/${s.mine}</span>`;
+  const bot = s.mTotal ? `<span class="who-l bot">Machine</span><span class="meter"><i class="machine" style="width:${pct(s.mPass, s.mTotal)}"></i><i class="fail" style="width:${pct(s.mFail, s.mTotal)}"></i></span><span>${s.mPass}/${s.mTotal}</span>` : '';
+  const extra = [s.left ? `${s.left} left · ${mins(s.minutes)}` : '', s.left ? PLACE_LABEL[s.place].toLowerCase() : ''].filter(Boolean).join(' · ');
+  return `<span class="mini${s.mTotal ? '' : ' no-machine'}">${you}${bot}${extra ? `<span class="gm">${extra}</span>` : ''}</span>`;
+}
+function whereHtml(id) {
+  const keys = WHERE[id]; if (!keys) return '';
+  const places = keys.map((k) => { const p = (PROJECT.places || {})[k] || { label: k };
+    return `<span class="place${p.tone ? ' t' + p.tone : ''}"><b>${esc(p.label)}</b>${p.url ? `<code>${esc(p.url)}</code>` : ''}</span>`; });
+  return `<p class="where"><span class="where-k">${keys.length > 1 ? 'Where, in order' : 'Where'}</span>${places.join('<span class="then" aria-label="then">&rarr;</span>')}</p>`;
+}
+function stepHtml(step) {
+  const id = step.id;
+  return `<li class="step${SHOTS[id] ? ' has-shot' : ''}${byMachine(id) ? ' by-machine' : ''}" id="s-${id}">
+    <div class="step-main">
+      <div class="step-top"><span class="sid">${id}</span><h4>${step.what}</h4><span class="passed-tag" id="pt-${id}"></span>
+        ${whereHtml(id)}<div class="do">${step.doIt}</div><div class="expect"><strong>Expect:</strong> ${step.see}</div></div>
+      <p class="retest-note" id="rn-${id}" hidden></p>
+      <div class="controls" role="group" aria-label="Result for ${id}">
+        <button type="button" data-id="${id}" data-v="pass" aria-pressed="false">Pass</button>
+        <button type="button" data-id="${id}" data-v="fail" aria-pressed="false">Fail</button>
+        <button type="button" data-id="${id}" data-v="skip" aria-pressed="false">Skip</button>
+        ${SHOTS[id] ? `<button type="button" class="show" data-show="${id}" aria-expanded="false" aria-controls="shot-${id}">Show me</button>` : ''}
+      </div>
+      <div class="dates"><span>Built <b>${BUILT[id] ? day(BUILT[id][0]) : '–'}</b>${BUILT[id] ? ' · ' + builtIn(BUILT[id][1]) : ''}</span><span>Tested <b id="t-${id}">not yet</b></span>${whoChip(id)}</div>
+      ${byMachine(id) ? '<p class="machine-note">Covered by an automated test, so there’s no need to test it by hand. Mark it only if you try it anyway.</p>' : ''}
+      <textarea id="n-${id}" data-id="${id}" aria-label="Note for ${id}" placeholder="What did you see? (optional)"></textarea>
+    </div>
+    ${SHOTS[id] ? `<figure class="shot" id="shot-${id}" hidden><img data-src="${esc(SHOTS[id])}" alt="Annotated screenshot for ${id}: where to tap and what you should see"><figcaption><span>Numbers match the badges in the step</span><button type="button" class="linkish" data-full="${id}">View full size</button></figcaption></figure>` : ''}
+  </li>`;
+}
+function render() {
+  $('#plan').innerHTML = PLAN.map((g) => {
+    const nM = g.steps.filter((s) => byMachine(s.id)).length, all = nM === g.steps.length;
+    return `<details class="group${all ? ' all-machine' : ''}${g.feature ? '' : ' setup'}" id="grp-${g.id}">
+      <summary id="g-${g.id}"><span class="letter" aria-hidden="true">${g.id}</span><h3><span class="sr-only">${g.id}. </span>${esc(g.title)}</h3><span class="chip" id="gc-${g.id}"></span><span id="gm-${g.id}" class="mini-wrap"></span><span class="twisty" aria-hidden="true"></span></summary>
+      <div class="group-body">
+        ${g.intro ? `<p>${g.intro}</p>` : ''}${g.wait ? `<p class="wait">${g.wait}</p>` : ''}
+        ${nM && !all ? `<p class="machine-hidden">${nM} step${nM === 1 ? ' here is' : 's here are'} covered by automated tests and hidden.</p>` : ''}
+        <div class="archive-row" id="ar-${g.id}" hidden></div>
+        <ol class="steps">${g.steps.map(stepHtml).join('')}</ol>
+      </div>
+    </details>`;
+  }).join('');
+  $('#archived').hidden = !ARCHIVED.length;
+  $('#archived-sum').textContent = ARCHIVED.length ? `${ARCHIVED.length} ${ARCHIVED.length === 1 ? 'group' : 'groups'}` : '';
+  $('#archived-list').innerHTML = ARCHIVED.map((a) => `<li>${esc(a)}</li>`).join('');
+}
+function paint(id) {
+  const r = results[id] || {}, li = $('#s-' + id);
+  if (!li) return;
+  if (r.status) li.dataset.status = r.status; else delete li.dataset.status;
+  li.querySelectorAll('button[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === r.status)));
+  const retest = r.status === 'retest';
+  $('#rn-' + id).hidden = !retest;
+  $('#rn-' + id).textContent = retest ? `Retest: ${r.note || 'fixed since you failed it.'}` : '';
+  const ta = $('#n-' + id), note = retest ? '' : (r.note || '');
+  if (document.activeElement !== ta && ta.value !== note) ta.value = note;
+  $('#t-' + id).textContent = r.status && r.status !== 'retest' && r.at ? day(r.at) + (r.status === 'pass' ? '' : ' (' + r.status + ')') : 'not yet';
+  $('#pt-' + id).textContent = r.status === 'pass' ? `✓ Passed ${r.at ? day(r.at) : ''}` : '';
+  li.classList.toggle('folded', r.status === 'pass' && !li.classList.contains('expanded'));
+}
+function paintGroups() {
+  PLAN.forEach((g) => {
+    const s = groupState(g), [cls, label] = chipFor(g, s);
+    const chip = $('#gc-' + g.id); chip.className = 'chip ' + cls; chip.textContent = label;
+    $('#gm-' + g.id).innerHTML = miniBar(s);
+    $('#grp-' + g.id).classList.toggle('all-machine', g.steps.every((x) => byMachine(x.id) && !st(x.id)));   // a marked step keeps its group in view
+    const ar = $('#ar-' + g.id);
+    ar.hidden = !(s.ready || s.requested);
+    ar.innerHTML = s.requested
+      ? `<span>Archive requested ${day(archiveReq[g.id].at)}. Claude moves it to the archive and frees the letter ${g.id}.</span><button type="button" class="pill" data-unarchive="${g.id}">Undo</button>`
+      : `<span>Everything here has passed. Archive it to keep the page short; your marks are kept in TESTING.md.</span><button type="button" class="pill" data-archive="${g.id}">Archive ${g.id}</button>`;
+  });
+}
+
+function tally() {
+  const ids = allIds(), n = ids.length;
+  if (!n) { renderFeatures(); renderOrder(); return; }
+  const machine = ids.filter(byMachine), machineAll = ids.filter((id) => kindOf(id) === 'machine');
+  const machineFail = machineAll.filter((id) => /^fail/i.test(WHO[id]?.machine || '')).length;
+  const my = ids.filter(mine);
+  const passN = my.filter((id) => st(id) === 'pass').length;
+  const failN = my.filter((id) => st(id) === 'fail').length, skipN = my.filter((id) => st(id) === 'skip').length;
+  const leftN = my.filter(left).length, retestN = ids.filter((id) => st(id) === 'retest').length;
+  const fails = ids.filter((id) => st(id) === 'fail').length;
+  $('#c-todo').textContent = leftN; $('#c-done').textContent = passN; $('#c-fail').textContent = failN; $('#c-skip').textContent = skipN;
+  $('#jn-tests').innerHTML = `${leftN ? `<b>${leftN}</b>` : ''}${failN ? `<b class="bad">${failN}</b>` : ''}`;
+  $('#jn-tests').title = `${leftN} left for you${failN ? `, ${failN} failed` : ''}`;
+  $('#tests-sum').textContent = [`${leftN} left for you`, failN && `${failN} failed`, skipN && `${skipN} skipped`].filter(Boolean).join(' · ');
+  $('.progress').title = $('#c-note').textContent = `Of ${n} steps, ${machine.length} are covered by automated tests, so ${my.length} are yours. Left for you = not tried yet${retestN ? `, including ${retestN} to retest` : ''}.${fails ? ` ${fails} failed and need a fix.` : ''}`;
+  $('#m-you').style.width = pct(passN, my.length); $('#m-fail').style.width = pct(failN, my.length); $('#m-prog').style.width = pct(skipN, my.length);
+  $('#m-machine').style.width = pct(machine.length, machineAll.length); $('#m-mfail').style.width = pct(machineFail, machineAll.length);
+  $('#n-you').innerHTML = `<b>${passN}</b> of ${my.length}${failN ? `<span class="extra"> · ${failN} failed</span>` : ''}${skipN ? `<span class="extra"> · ${skipN} skipped</span>` : ''}`;
+  $('#n-machine').innerHTML = `<b>${machine.length}</b> of ${machineAll.length}${machineFail ? `<span class="extra"> · ${machineFail} failing</span>` : ''}`;
+  const untested = my.filter(left).sort((a, b) => (BUILT[a]?.[0] || '').localeCompare(BUILT[b]?.[0] || ''));
+  $('#gap').textContent = untested.length ? `${untested.length} built but not tested yet; the oldest was built ${day(BUILT[untested[0]][0])} (${untested[0]}).` : 'Everything built that needs you has been tested.';
+  paintGroups(); renderArchiveAll(); renderFeatures(); renderOrder(); renderFixes(); applyFilter();
+}
+function renderFeatures() {
+  const rows = PLAN.map((g) => {
+    const s = groupState(g), [cls, label] = chipFor(g, s);
+    const dates = s.ids.map((id) => BUILT[id]?.[0]).filter(Boolean).sort();
+    const first = dates[0], last = dates[dates.length - 1];
+    const built = !dates.length ? '–' : first === last ? day(first) : `${first.slice(0, 7) === last.slice(0, 7) ? Number(first.slice(8)) : day(first)} to ${day(last)}`;
+    return { g, s, cls, html: `<li class="feat${g.feature ? '' : ' setup'}"><span class="letter" aria-hidden="true">${g.id}</span><a href="#g-${g.id}" data-open="${g.id}"><span class="sr-only">${g.id}. </span>${esc(g.title)}</a><span class="chip ${cls}">${label}</span>
+      <span class="sub">${g.feature ? `Built ${built} · ` : 'Not a feature · '}${s.pass} of ${s.mine} yours passed${s.mTotal ? ` · ${s.mPass} of ${s.mTotal} by machine` : ''}</span></li>` };
+  });
+  $('#feats').innerHTML = rows.map((r) => r.html).join('');
+  const feats = rows.filter((r) => r.g.feature);
+  const count = (f) => feats.filter(f).length;
+  $('#feats-sum').textContent = [`${feats.length} features`, count((r) => r.s.done) && `${count((r) => r.s.done)} done`, count((r) => !r.s.done && r.s.left) && `${count((r) => !r.s.done && r.s.left)} with steps for you`, count((r) => r.s.fails) && `${count((r) => r.s.fails)} failing`].filter(Boolean).join(' · ');
+}
+
+// ---------------------------------------------------------------- saving
+let db = null;
+function lsRead() { try { return JSON.parse(localStorage.getItem(PROJECT.storageKey) || '{}') || {}; } catch (e) { return {}; } }
+function lsWrite() { try { localStorage.setItem(PROJECT.storageKey, JSON.stringify(results)); } catch (e) {} }
+function setSave(t) { $('#save').textContent = t; }
+async function save(id) {
+  const r = results[id];
+  lsWrite();
+  if (!db) { setSave('Saved on this device only'); return; }
+  setSave('Saving…');
+  try { await db.collection('results').doc(id).set({ status: r.status || null, note: r.note || '', at: r.at }); setSave('All saved'); }
+  catch (e) { setSave(e && e.code === 'invalid_argument' ? 'You can view this plan but not save to it' : 'Couldn’t save; it’s kept on this device'); }
+}
+function change(id, patch) {
+  results[id] = { ...(results[id] || {}), ...patch, at: new Date().toISOString() };
+  paint(id); tally();
+}
+function mark(id, v) {
+  const cur = st(id);
+  // Marking a step you were asked to retest starts a fresh note; Claude's "fixed in…" note isn't yours.
+  change(id, cur === 'retest' ? { status: v, note: '' } : { status: cur === v ? null : v });
+  save(id);
+}
+
+// ---------------------------------------------------------------- status: one point per line
+let projStatus = null;
+function bullets(text) {
+  const lines = String(text || '').split('\n').map((l) => l.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+  if (!lines.length) return '';
+  return lines.length === 1 ? `<p>${esc(lines[0])}</p>` : `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`;
+}
+function paintStatus(note) {
+  $('#st-now').innerHTML = projStatus?.text ? bullets(projStatus.text) : `<p class="empty">${esc(note || 'No status yet. Claude adds one the next time it works on this project.')}</p>`;
+  $('#st-next-wrap').hidden = !projStatus?.next;
+  $('#st-next').innerHTML = bullets(projStatus?.next);
+  $('#st-meta').textContent = projStatus?.at ? `Updated ${stamp(projStatus.at)} by ${projStatus.by || 'Claude'}` : '';
+}
+function editStatus(open) {
+  $('#status').hidden = open; $('#status-form').hidden = !open;
+  if (open) { $('#st-now-in').value = projStatus?.text || ''; $('#st-next-in').value = projStatus?.next || ''; $('#st-now-in').focus(); }
+}
+$('#st-edit').addEventListener('click', () => editStatus(true));
+$('#st-cancel').addEventListener('click', () => editStatus(false));
+$('#status-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const next = { text: $('#st-now-in').value.trim(), next: $('#st-next-in').value.trim(), by: OWNER, at: new Date().toISOString() };
+  if (!next.text || !db) return;
+  const before = projStatus; projStatus = next; paintStatus(); editStatus(false);
+  try { await db.doc('project/status').set(next); }
+  catch (err) { projStatus = before; paintStatus(); $('#st-meta').textContent = 'Couldn’t save the status. Try again.'; }
+});
+
+// ---------------------------------------------------------------- Only my steps
+const ONLY = PROJECT.storageKey + '-only-mine';
+function setOnlyMine(on, jump) {
+  $('#only-me').setAttribute('aria-pressed', String(on));
+  $('#plan').classList.toggle('hide-machine', on);
+  try { localStorage.setItem(ONLY, on ? '1' : '0'); } catch (e) {}
+  if (on && jump) { $$('.group').forEach((d) => { d.open = false; }); $('#tests').open = true; $('#tests').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+}
+$('#only-me').addEventListener('click', (e) => setOnlyMine(e.currentTarget.getAttribute('aria-pressed') !== 'true', true));
+function openGroup(id, scroll = true) {
+  const d = $('#grp-' + id); if (!d) return;
+  if (d.classList.contains('all-machine') && $('#plan').classList.contains('hide-machine')) setOnlyMine(false);
+  $('#tests').open = true; d.open = true;
+  if (scroll) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ---------------------------------------------------------------- one step at a time
+function focusQueue() {
+  const order = orderedGroups().flatMap((b) => b.items.map((x) => x.g));
+  const ids = order.flatMap((g) => g.steps.map((s) => s.id).filter(left));
+  return [...ids.filter((id) => st(id) === 'retest'), ...ids.filter((id) => st(id) !== 'retest')];
+}
+let fq = [], fi = 0, fxTimer = null, fxMoving = false;
+const stepById = (id) => { for (const g of PLAN) { const s = g.steps.find((x) => x.id === id); if (s) return { g, s }; } return null; };
+function fxRender() {
+  const doneN = fq.filter((id) => !left(id)).length;
+  const top = `<div class="fx-top"><span class="fx-count">${Math.min(fi + 1, fq.length)} of ${fq.length}</span><span class="meter"><i class="done" style="width:${pct(doneN, fq.length)}"></i></span></div>`;
+  if (fi >= fq.length) {
+    const passed = fq.filter((id) => st(id) === 'pass').length, failed = fq.filter((id) => st(id) === 'fail').length, still = fq.filter(left).length;
+    $('#fx').innerHTML = `${top}<div class="fx-done"><h2>${still ? 'That’s the list for now' : 'All done for now'}</h2><p>${passed} passed · ${failed} failed${still ? ` · ${still} not marked yet` : ''}</p><button type="button" class="pill start" data-fx="close">Back to the page</button></div><div></div>`;
+    return;
+  }
+  const id = fq[fi], { g, s } = stepById(id), r = results[id] || {};
+  const shot = SHOTS[id] ? `<figure class="shot"><img src="${esc(SHOTS[id])}" alt="Annotated screenshot for ${id}"><figcaption><button type="button" class="linkish" data-full="${id}">View full size</button></figcaption></figure>` : '';
+  $('#fx').innerHTML = `${top}
+    <div class="fx-body">
+      <p class="fx-group">${g.id} · ${esc(g.title)} · ${PLACE_LABEL[PLACE[kindOf(id)] || 'desk']}</p>
+      <h2><span class="sid">${id}</span>${s.what}</h2>
+      ${r.status === 'retest' ? `<p class="retest-note">Retest: ${esc(r.note || 'fixed since you failed it.')}</p>` : ''}
+      ${whereHtml(id)}<div class="do">${s.doIt}</div>
+      <div class="expect"><strong>Expect:</strong> ${s.see}</div>
+      ${shot}
+    </div>
+    <div class="fx-act">
+      <div class="fx-buttons">${['pass', 'fail', 'skip'].map((v) => `<button type="button" class="big" data-fv="${v}" aria-pressed="${st(id) === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div>
+      <textarea id="fx-note" aria-label="Note for ${id}" placeholder="What did you see? (optional; needed for a fail)">${esc(r.status === 'retest' ? '' : (r.note || ''))}</textarea>
+      <div class="fx-nav"><button type="button" class="pill" data-fx="prev" ${fi ? '' : 'disabled'}>← Previous</button><span class="keys">P pass · F fail · S skip · → next</span><button type="button" class="pill" data-fx="next">${st(id) === 'fail' ? 'Next →' : 'Not now →'}</button></div>
+    </div>`;
+}
+function fxMark(v) {
+  const id = fq[fi]; if (!id) return;
+  const note = $('#fx-note').value.trim();
+  const cur = st(id);
+  change(id, { status: v, note: cur === 'retest' ? note : (note || results[id]?.note || '') });
+  save(id);
+  fxRender();   // shows the button lit
+  if (v === 'fail') { $('#fx-note').focus(); return; }   // stay, so you can say what went wrong
+  fxGo(1, v);
+}
+// Move to the next (dir 1) or previous (-1) step: a big tick for a pass (an arrow for a skip),
+// then the step slides off and the next slides in, so it's clear you've moved on.
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fxGo(dir, v) {
+  if (fxMoving) return;
+  const fx = $('#fx'), tick = $('#fx-tick');
+  if (v) { tick.className = 'fx-tick' + (v === 'skip' ? ' skip' : ''); tick.firstElementChild.textContent = v === 'skip' ? '\u21B7' : '\u2713'; void tick.offsetWidth; tick.classList.add('go'); }
+  fxMoving = true;
+  const wait = v ? (calm() ? 450 : 320) : 0;
+  clearTimeout(fxTimer);
+  fxTimer = setTimeout(() => {
+    fx.className = 'fx ' + (dir > 0 ? 'out-l' : 'out-r');
+    fxTimer = setTimeout(() => {
+      fi += dir; fxRender();
+      fx.className = 'fx ' + (dir > 0 ? 'in-r' : 'in-l');
+      fxMoving = false;
+      fxTimer = setTimeout(() => { fx.className = 'fx'; }, 340);
+    }, calm() ? 0 : 230);
+  }, wait);
+}
+function openFocus() {
+  fq = focusQueue(); fi = 0; fxMoving = false; clearTimeout(fxTimer); $('#fx').className = 'fx';
+  if (!fq.length) return;
+  fxRender();
+  const d = $('#focus'); if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+}
+['#start', '#start-bar'].forEach((sel) => $(sel).addEventListener('click', openFocus));
+$('#fx-close').addEventListener('click', () => $('#focus').close());
+$('#focus').addEventListener('close', () => { $$('.step').forEach((li) => paint(li.id.slice(2))); tally(); });
+$('#focus').addEventListener('click', (e) => {
+  const v = e.target.closest('[data-fv]'); if (v) { if (!fxMoving) fxMark(v.dataset.fv); return; }
+  const n = e.target.closest('[data-fx]'); if (!n) return;
+  if (n.dataset.fx === 'close') $('#focus').close();
+  if (n.dataset.fx === 'next') { const id = fq[fi], note = $('#fx-note')?.value.trim(); if (id && note && note !== (results[id]?.note || '')) { change(id, { note }); save(id); } fxGo(1); }
+  if (n.dataset.fx === 'prev' && fi) fxGo(-1);
+});
+$('#focus').addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'TEXTAREA') { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('[data-fx="next"]')?.click(); return; }
+  const k = e.key.toLowerCase();
+  if (fxMoving) return;
+  if (k === 'p') fxMark('pass'); else if (k === 'f') fxMark('fail'); else if (k === 's') fxMark('skip');
+  else if (e.key === 'ArrowRight') $('[data-fx="next"]')?.click(); else if (e.key === 'ArrowLeft') $('[data-fx="prev"]')?.click();
+});
+
+// ---------------------------------------------------------------- clicks and typing on the page
+$('#totop').addEventListener('click', () => { window.scrollTo(0, 0); });
+const lb = $('#lightbox');
+function openFull(src, alt) { $('#lb-img').src = src; $('#lb-img').alt = alt || ''; if (lb.showModal) lb.showModal(); else lb.setAttribute('open', ''); }
+$('#lb-close').addEventListener('click', () => lb.close());
+lb.addEventListener('click', (e) => { if (e.target === lb || e.target.classList.contains('lb-inner')) lb.close(); });
+document.addEventListener('click', (e) => {
+  const op = e.target.closest('a[data-open]');
+  if (op) { e.preventDefault(); openGroup(op.dataset.open); history.replaceState(null, '', '#g-' + op.dataset.open); return; }
+  const full = e.target.closest('button[data-full], .shot img');
+  if (full) { const id = full.dataset.full || full.closest('.shot').id?.slice(5) || fq[fi]; openFull(SHOTS[id], 'Annotated screenshot for ' + id); return; }
+  const fm = e.target.closest('[data-fix-more]');
+  if (fm) { const n = fm.dataset.fixMore; if (fixOpen.has(n)) fixOpen.delete(n); else fixOpen.add(n); renderFixes(); return; }
+  const cf = e.target.closest('[data-copy-fix]');
+  if (cf) { const f = FIXES[cf.dataset.copyFix]; if (f) copyText(fixPrompt(f)).then((ok) => { cf.textContent = ok ? 'Copied ✓' : 'Couldn’t copy'; setTimeout(() => { cf.textContent = 'Copy prompt'; }, 2500); }); return; }
+  const ts = e.target.closest('[data-open-step]');
+  if (ts) { const id = ts.dataset.openStep; if (filter) { filter = ''; applyFilter(); } if (kindOf(id) === 'machine' && !st(id)) setOnlyMine(false); openGroup(id[0], false); const li = $('#s-' + id); if (li) { li.classList.add('expanded'); paint(id); if (!li.offsetParent) setOnlyMine(false); scrollUnderBar(li); } return; }
+  if (e.target.closest('[data-archive-all]')) { archiveAll(); return; }
+  const ca = e.target.closest('[data-copy-archive]');
+  if (ca) { copyText(archivePrompt()).then((ok) => { ca.textContent = ok ? 'Copied ✓' : 'Couldn’t copy'; setTimeout(() => { ca.textContent = 'Copy prompt'; }, 2500); }); return; }
+  const arc = e.target.closest('[data-archive], [data-unarchive]');
+  if (arc) { requestArchive(arc.dataset.archive || arc.dataset.unarchive, !!arc.dataset.archive); return; }
+  const show = e.target.closest('button[data-show]');
+  if (show) {
+    const id = show.dataset.show, fig = $('#shot-' + id), li = $('#s-' + id), open = show.getAttribute('aria-expanded') !== 'true';
+    const img = fig.querySelector('img'); if (open && !img.src) img.src = img.dataset.src;
+    fig.hidden = !open; li.classList.toggle('open', open);
+    show.setAttribute('aria-expanded', String(open)); show.textContent = open ? 'Hide' : 'Show me';
+    return;
+  }
+  const b = e.target.closest('.step button[data-v]');
+  if (b) { mark(b.dataset.id, b.dataset.v); if (b.dataset.v === 'fail' && st(b.dataset.id) === 'fail') $('#n-' + b.dataset.id).focus(); return; }
+  const folded = e.target.closest('.step.folded');
+  if (folded) { folded.classList.add('expanded'); folded.classList.remove('folded'); return; }
+  const refold = e.target.closest('.step.expanded[data-status="pass"] .step-top h4');
+  if (refold) { const li = refold.closest('.step'); li.classList.remove('expanded'); paint(li.id.slice(2)); return; }
+});
+const pending = {};
+document.addEventListener('input', (e) => {
+  const ta = e.target.closest('.step textarea[data-id]'); if (!ta) return;
+  const id = ta.dataset.id;
+  change(id, { note: ta.value });
+  setSave('Typing…');
+  clearTimeout(pending[id]); pending[id] = setTimeout(() => save(id), 900);
+});
+document.addEventListener('focusout', (e) => {
+  const ta = e.target.closest('.step textarea[data-id]'); if (!ta) return;
+  const id = ta.dataset.id; if (pending[id]) { clearTimeout(pending[id]); delete pending[id]; save(id); }
+});
+
+// ---------------------------------------------------------------- archiving: you ask, Claude does it
+async function requestArchive(id, on) {
+  const g = PLAN.find((x) => x.id === id); if (!g) return;
+  const before = archiveReq[id];
+  if (on) archiveReq[id] = { status: 'requested', title: g.title, at: new Date().toISOString(), by: OWNER }; else delete archiveReq[id];
+  tally();
+  if (!db) { setSave('Archiving needs the page open signed in to claude.ai'); archiveReq[id] = before; if (!before) delete archiveReq[id]; tally(); return; }
+  try { if (on) await db.collection('archive').doc(id).set(archiveReq[id]); else await db.collection('archive').doc(id).delete(); }
+  catch (e) { if (before) archiveReq[id] = before; else delete archiveReq[id]; tally(); setSave('Couldn’t save the archive request. Try again.'); }
+}
+
+// One button above the test plan: ask to archive every group that's ready, then hand the
+// requests to a new Claude session in the project, which follows "Archiving a finished group".
+const readyGroups = () => PLAN.filter((g) => { const s = groupState(g); return s.ready && !s.requested; });
+const requestedGroups = () => PLAN.filter((g) => archiveReq[g.id]?.status === 'requested');
+async function archiveAll() {
+  for (const g of readyGroups()) await requestArchive(g.id, true);
+}
+function archivePrompt() {
+  const gs = requestedGroups(), letters = gs.map((g) => g.id).join(', ');
+  const name = `${PROJECT.short || PROJECT.name} · Archive ${letters}`;
+  const where = PROJECT.workbench ? ` (${PROJECT.workbench})` : '';
+  return [name, '', `First, set this session's title to "${name}".`,
+    `${OWNER} asked to archive ${gs.length === 1 ? 'group' : 'groups'} ${letters} on the ${PROJECT.name} Workbench${where}: ${gs.map((g) => `${g.id} · ${g.title}`).join('; ')}.`,
+    'Follow "Archive a finished group" in the workbench-testing skill (references/fix-loop.md): copy each step\'s marks (results/<step>) into TESTING.md, move the groups under ## Archive, commit, then delete those results and the archive/<letter> requests, and republish the page with the new testing.md. Work on a branch, and ask ' + OWNER + ' before pushing or merging.'].join('\n');
+}
+function renderArchiveAll() {
+  const box = $('#archive-all'); if (!box) return;
+  const ready = readyGroups(), req = requestedGroups();
+  box.hidden = !ready.length && !req.length;
+  if (box.hidden) return;
+  const list = (gs) => gs.map((g) => `<a href="#g-${esc(g.id)}" data-open="${esc(g.id)}">${esc(g.id)}</a>`).join(', ');
+  const parts = [];
+  if (ready.length) parts.push(`<span>${ready.length === 1 ? '1 group is' : `${ready.length} groups are`} ready to archive: ${list(ready)}.</span>`);
+  if (req.length) parts.push(`<span>Archive requested: ${list(req)}.</span>`);
+  const acts = [];
+  if (ready.length) acts.push(`<button type="button" class="pill${req.length ? '' : ' start'}" data-archive-all>Archive ${ready.length === 1 ? ready[0].id : `all ${ready.length}`}</button>`);
+  if (req.length && PROJECT.folder) acts.push(`<a class="pill start" href="${esc(sessionLink(archivePrompt()))}" target="_blank" rel="noopener">Archive in Claude</a>`);
+  if (req.length) acts.push('<button type="button" class="pill" data-copy-archive>Copy prompt</button>');
+  box.innerHTML = parts.join('') + `<span class="acts">${acts.join('')}</span>`;
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* try the old way */ }
+  try {
+    const ta = Object.assign(document.createElement('textarea'), { value: text });
+    ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch (e) { return false; }
+}
+
+// ---------------------------------------------------------------- fixes: what testing turned up
+// Claude writes one document per fix to the store: fixes/<n> = { n, title, detail (one point per line),
+// steps: ['E1'], kind: build|decide, status: todo|doing|ready|done, session, at, by }. The owner sees them
+// here; "Start in Claude" opens a new Claude session in the project with a prompt that names the
+// session and has it keep the fix's status current.
+let FIXES = {};
+const FIX_LABEL = { todo: 'Not started', doing: 'In progress', ready: 'Ready for you to test', done: 'Done' };
+const FIX_ORDER = { todo: 0, doing: 1, ready: 2, done: 3 };   // started and finished ones go to the bottom
+const fixName = (f) => `${PROJECT.short || PROJECT.name} · Fix ${f.n} · ${f.title}`;
+// The steps to check once a fix is built: `tests` (the steps set to Retest plus any new ones), else
+// the steps it came from. Only steps that exist in TESTING.md count.
+const fixTests = (f) => ((f.tests && f.tests.length ? f.tests : f.steps) || []).filter((id) => stepById(id));
+const testPassed = (id) => st(id) === 'pass' || (!st(id) && byMachine(id));
+function fixState(f) {
+  const s = FIX_LABEL[f.status] ? f.status : 'todo';
+  // Ready, and every step to check has passed since (yours, or the machine's): it's done, with nothing for Claude to write.
+  const tests = fixTests(f);
+  if (s === 'ready' && tests.length && tests.every(testPassed)) return ['done', 'Tested ✓'];
+  return [s, FIX_LABEL[s]];
+}
+// One line per step to check: the step, its group, who tests it and where it stands.
+function fixTestRow(id) {
+  const { g, s } = stepById(id), mark = st(id), r = results[id] || {};
+  const machine = kindOf(id) === 'machine' && !mark;
+  const state = machine ? '' : mark === 'retest' ? '<span class="tstate retest">Retest</span>'
+    : mark === 'pass' ? `<span class="tstate pass">Passed${r.at ? ' ' + day(r.at) : ''}</span>`
+    : mark === 'fail' ? '<span class="tstate fail">Failed</span>' : mark === 'skip' ? '<span class="tstate">Skipped</span>' : '<span class="tstate">Not tried</span>';
+  return `<li class="${machine ? 'by-machine' : 'yours'}"><button type="button" class="linkish sid" data-open-step="${esc(id)}">${esc(id)}</button><span class="tw">${s.what}<small>in ${esc(g.id)} · ${esc(g.title)}</small></span><span class="tw-tags">${whoChip(id)}${state}</span></li>`;
+}
+function fixTestsHtml(f, cls) {
+  const tests = fixTests(f); if (!tests.length) return '';
+  const mine = tests.filter((id) => !(kindOf(id) === 'machine' && !st(id))), bot = tests.filter((id) => !mine.includes(id));
+  const left = mine.filter((id) => !testPassed(id));
+  const head = cls === 'doing' ? 'Steps to check once it’s built'
+    : `${mine.length ? `For you: ${left.length ? `${left.length} to test` : 'all passed'}` : 'Nothing for you to test'}${bot.length ? ` · By machine: ${bot.filter(testPassed).length} of ${bot.length} passing` : ''}`;
+  return `<div class="fix-tests"><p class="ft-head">${head}</p><ul>${[...mine, ...bot].map(fixTestRow).join('')}</ul></div>`;
+}
+function fixPrompt(f) {
+  const steps = (f.steps || []).join(', ');
+  const name = fixName(f);
+  const where = PROJECT.workbench ? ` (${PROJECT.workbench})` : '';
+  const lines = [`${name}`, '',
+    `First, set this session's title to "${name}".`,
+    `This is fix ${f.n} on the ${PROJECT.name} Workbench${where}: store document fixes/${f.n}. Read it${steps ? `, the steps it covers in TESTING.md (${steps}) and ${OWNER}'s notes on them (results/<step>)` : ''}.`];
+  if (f.kind === 'decide') lines.push(
+    `This one needs a decision before anything is built. Set fixes/${f.n} to status "doing", then talk it through with ${OWNER}: lay out the choice and your recommendation, and record what they decide. Then turn it into fixes to build (new fixes/<n> documents), and set this one to "done".`);
+  else lines.push(
+    `Set fixes/${f.n} to status "doing" now. Build the fix on its own branch, test it, and open a PR. Add or update its test steps in TESTING.md, each tagged with who tests it (Machine where an automated test covers it). When ${OWNER} can try it, set fixes/${f.n} to "ready"${steps ? `, set ${steps} to Retest` : ''}, and set its \`tests\` to every step id to check (the Retest ones and the new ones), so the Workbench lists them.`);
+  return lines.join('\n');
+}
+const sessionLink = (prompt) => `claude://code/new?folder=${encodeURIComponent(PROJECT.folder)}&q=${encodeURIComponent(prompt)}`;
+const fixOpen = new Set();   // fix numbers whose details you've opened; they stay open as the page updates
+function renderFixes() {
+  const list = Object.values(FIXES).filter((f) => f && f.title).sort((a, b) => FIX_ORDER[fixState(a)[0]] - FIX_ORDER[fixState(b)[0]] || (a.n || 0) - (b.n || 0));
+  $('#fixes-part').hidden = !list.length; queueWhere();
+  if (!list.length) return;
+  const n = (s) => list.filter((f) => fixState(f)[0] === s).length;
+  $('#jn-fixes').innerHTML = n('ready') ? `<b>${n('ready')}</b>` : n('todo') ? `<b>${n('todo')}</b>` : '';
+  $('#jn-fixes').title = n('ready') ? `${n('ready')} ready for you to test` : `${n('todo')} not started`;
+  $('#fixes-sum').textContent = [`${list.length} ${list.length === 1 ? 'fix' : 'fixes'}`, n('doing') && `${n('doing')} in progress`, n('ready') && `${n('ready')} ready for you`, n('done') && `${n('done')} done`].filter(Boolean).join(' · ');
+  const cards = list.map((f) => {
+    const [cls, label] = fixState(f);
+    const steps = (f.steps || []).map((id) => `<a href="#g-${esc(id[0])}" data-open="${esc(id[0])}">${esc(id)}</a>`).join(', ');
+    const firstOpen = fixTests(f).find((id) => !(kindOf(id) === 'machine' && !st(id)) && !testPassed(id));
+    const start = cls === 'todo';
+    const btn = start
+      ? `${PROJECT.folder ? `<a class="pill start" href="${esc(sessionLink(fixPrompt(f)))}" target="_blank" rel="noopener">${f.kind === 'decide' ? 'Talk it through in Claude' : 'Start fix in Claude'}</a>` : ''}<button type="button" class="pill" data-copy-fix="${esc(String(f.n))}">Copy prompt</button>`
+      : cls === 'ready' && firstOpen ? `<button type="button" class="pill start" data-open-step="${esc(firstOpen)}">Test ${esc(firstOpen)}</button>` : '';
+    const more = f.detail || steps || (!start && f.kind !== 'decide' && fixTests(f).length);
+    const open = fixOpen.has(String(f.n));
+    return `<li class="fix${cls === 'done' ? ' is-done' : ''}${open ? ' expanded' : ''}" id="fix-${esc(String(f.n))}">
+      <span class="fn" aria-hidden="true">${esc(String(f.n))}</span>
+      <div class="fix-head"${more ? ` data-fix-more="${esc(String(f.n))}"` : ''}><h3><span class="sr-only">Fix ${esc(String(f.n))}: </span>${esc(f.title)}</h3><span class="fix-state ${cls}">${label}</span></div>
+      <div class="fix-detail">${bullets(f.detail)}</div>
+      ${start || f.kind === 'decide' ? '' : fixTestsHtml(f, cls)}
+      <div class="fix-foot">${more ? `<button type="button" class="fix-more" data-fix-more="${esc(String(f.n))}" aria-expanded="${open}"><span class="twisty" aria-hidden="true"></span>${open ? 'Hide details' : 'Details'}</button>` : ''}${f.kind === 'decide' ? '<span>Needs a decision first</span>' : ''}${steps ? `<span class="steps fix-meta">From ${steps}</span>` : ''}${!start && f.at ? `<span class="fix-meta">Updated ${day(f.at)}${f.by ? ' by ' + esc(f.by) : ''}</span>` : ''}<span class="acts">${btn}</span>
+        ${cls === 'doing' || cls === 'ready' ? `<span class="session fix-meta">Session: ${esc(f.session || fixName(f))}</span>` : ''}</div>
+    </li>`;
+  });
+  const firstStarted = list.findIndex((f) => fixState(f)[0] !== 'todo');
+  if (firstStarted > 0) cards.splice(firstStarted, 0, '<li class="fix-divider">Started and finished</li>');
+  $('#fixes').innerHTML = cards.join('');
+}
+
+// ---------------------------------------------------------------- show only passed, failed or skipped
+const FILTERS = [['', 'All'], ['left', 'Left for you'], ['pass', 'Passed'], ['fail', 'Failed'], ['skip', 'Skipped'], ['retest', 'To retest']];
+let filter = '';
+function matchesFilter(id) {
+  if (filter === 'left') return left(id);
+  return !filter || st(id) === filter;
+}
+function applyFilter() {
+  const ids = allIds(); if (!ids.length) return;
+  const count = (f) => ids.filter((id) => f === 'left' ? left(id) : st(id) === f).length;
+  $$('.legend [data-jump]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.jump === filter)));
+  $('#filters').innerHTML = '<span class="fl">Show</span>' + FILTERS.filter(([f]) => f !== 'retest' || count('retest') || filter === 'retest')
+    .map(([f, label]) => `<button type="button" class="pill" data-f="${f}" aria-pressed="${filter === f}">${label}${f ? `<b>${count(f)}</b>` : ''}</button>`).join('');
+  const plan = $('#plan');
+  if (!filter) { delete plan.dataset.filter; $$('.filtered').forEach((el) => el.classList.remove('filtered')); $('#filter-empty').hidden = true; return; }
+  plan.dataset.filter = filter;
+  let shown = 0;
+  PLAN.forEach((g) => {
+    let any = false;
+    g.steps.forEach((s) => {
+      const ok = matchesFilter(s.id);
+      $('#s-' + s.id)?.classList.toggle('filtered', !ok); if (ok) { any = true; shown++; }
+    });
+    const d = $('#grp-' + g.id); if (!d) return;
+    d.classList.toggle('filtered', !any); if (any) d.open = true;
+  });
+  const label = FILTERS.find(([f]) => f === filter)[1].toLowerCase();
+  $('#filter-empty').hidden = !!shown;
+  $('#filter-empty').textContent = filter === 'left' ? 'Nothing left for you to test.' : `No steps ${label}.`;
+}
+$('#filters').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  filter = b.dataset.f === filter ? '' : b.dataset.f;
+  applyFilter();
+});
+// The counts in the bar: open the test plan, show only those steps and scroll to them. Tap again to show all.
+$('.legend').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-jump]'); if (!b) return;
+  filter = b.dataset.jump === filter ? '' : b.dataset.jump;
+  applyFilter();
+  if (!filter) return;
+  $('#tests').open = true;
+  scrollUnderBar($('#filters'));
+});
+
+// ---------------------------------------------------------------- where you are on the page
+// Scroll so an element sits just under the sticky bar, not behind it.
+function scrollUnderBar(el) {
+  const top = el.getBoundingClientRect().top + window.scrollY - $('.bar').offsetHeight - 12;
+  window.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+const JUMPS = $$('.jump a');
+// The part you're in is the last one whose top has passed the bottom of the bar.
+function markWhere() {
+  const line = $('.bar').getBoundingClientRect().bottom + 24;
+  let here = null;
+  JUMPS.forEach((a) => {
+    const part = $(a.getAttribute('href'));
+    a.hidden = !part || part.hidden;
+    if (!a.hidden && part.getBoundingClientRect().top <= line) here = a;
+  });
+  // At the very bottom the last part counts, even if it's too short to reach the bar.
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) here = JUMPS.filter((a) => !a.hidden).pop();
+  JUMPS.forEach((a) => a.setAttribute('aria-current', String(a === here)));
+  if (here) { const nav = $('.jump'), l = here.offsetLeft - nav.offsetLeft; if (l < nav.scrollLeft || l + here.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = l - 8; }
+}
+let whereQueued = false;
+const queueWhere = () => { if (whereQueued) return; whereQueued = true; requestAnimationFrame(() => { whereQueued = false; markWhere(); }); };
+addEventListener('scroll', queueWhere, { passive: true });
+addEventListener('resize', queueWhere);
+document.addEventListener('toggle', queueWhere, true);
+// On wide screens the nav and buttons live in the rail; narrower, back in the bar.
+const railMQ = matchMedia('(min-width: 960px)');
+function placeRail() {
+  if (railMQ.matches) $('.rail-in').append($('.jump'), $('.bar-tools'));
+  else $('.bar').append($('.bar-tools'), $('.jump'));
+  queueWhere();
+}
+railMQ.addEventListener('change', placeRail);
+placeRail();
+$('.jump').addEventListener('click', (e) => {
+  const a = e.target.closest('a'); if (!a) return;
+  e.preventDefault();
+  const part = $(a.getAttribute('href')); if (!part) return;
+  part.open = true;
+  scrollUnderBar(part);
+});
+
+// ---------------------------------------------------------------- start
+$('#plan-lead').innerHTML = PROJECT.planIntro + ' <b>Only my steps</b> (on unless you turn it off) hides what automated tests cover. Tap a group to open it; passed steps fold to one line. <b>Start testing</b> takes you through your steps one at a time, in the order above.';
+$('#links').innerHTML = PROJECT.links.map(([label, href, note]) => href
+  ? `<li><a href="${esc(href)}">${esc(label)}<small>${esc(note)}</small></a></li>`
+  : `<li><span class="plain">${esc(label)}<small>${esc(note)}</small></span></li>`).join('');
+$('#footer').innerHTML = `Test steps: <code>TESTING.md</code> (a copy is published with this page whenever it changes). Your marks, archive requests and the status are stored with this page and nowhere else. Page source: <code>${esc(PROJECT.source)}</code>, built from the workbench-testing template.`;
+let onlyPref = null; try { onlyPref = localStorage.getItem(ONLY); } catch (e) {}
+setOnlyMine(onlyPref !== '0', false);
+$('#plan').innerHTML = '<p class="lead">Loading the test plan from TESTING.md…</p>';
+fetch('testing.md', { cache: 'no-store' })
+  .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  .then((md) => {
+    PLAN = parseTesting(md);
+    Object.entries(MD).forEach(([id, m]) => {
+      if (['pass', 'fail', 'skip', 'retest'].includes(m.result) && !results[id]?.status) results[id] = { status: m.result, note: m.note, at: m.tested || '' };
+    });
+    render();
+    allIds().forEach(paint); tally();
+    const hash = location.hash.match(/^#g-([A-Z])$/); if (hash) openGroup(hash[1]);
+    $('#source').textContent = `Test plan last updated ${MD_UPDATED || 'date not given'} · ${PLAN.length} groups, ${allIds().length} steps, from TESTING.md.`;
+  })
+  .catch(() => { $('#plan').innerHTML = '<p class="banner">The test plan couldn’t load. Claude needs to publish TESTING.md with this page again.</p>'; });
+Object.assign(results, lsRead());
+setSave(Object.keys(results).length ? 'Showing results saved on this device' : 'Nothing marked yet');
+
+(async () => {
+  db = await (window.claude?.use ? window.claude.use('db') : Promise.resolve(null));
+  if (!db) {
+    $('#offline').hidden = false;
+    $('#offline').textContent = 'Results can’t be saved to the page here, so they’re kept in this browser only and Claude won’t see them. Open the page signed in to claude.ai to save them properly.';
+    setSave('Saved on this device only');
+    paintStatus('The status shows when this page is opened signed in to claude.ai.');
+    return;
+  }
+  const stTimer = setTimeout(() => paintStatus('Can’t reach the status yet.'), 10000);
+  db.doc('project/status').onSnapshot((snap) => {
+    clearTimeout(stTimer);
+    projStatus = snap.exists ? snap.data() : null;
+    paintStatus(); $('#st-edit').hidden = false;
+  }, () => { clearTimeout(stTimer); paintStatus('The status couldn’t load.'); });
+  const timer = setTimeout(() => setSave('Can’t reach saved results yet; marks are kept on this device'), 10000);
+  db.collection('results').onSnapshot((snap) => {
+    if (!snap.metadata.fromCache) clearTimeout(timer);
+    snap.docs.forEach((d) => {
+      const v = d.data(); if (!v) return;
+      const mineNow = results[d.id];
+      if (!mineNow || !mineNow.at || (v.at && v.at >= mineNow.at)) results[d.id] = { status: v.status || null, note: v.note || '', at: v.at };
+      paint(d.id);
+    });
+    tally(); lsWrite();
+    if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) setSave(snap.empty ? 'Nothing marked yet' : 'All saved');
+  }, () => { clearTimeout(timer); setSave('Saved results unavailable; marks are kept on this device'); });
+  db.collection('fixes').onSnapshot((snap) => {
+    FIXES = {};
+    snap.docs.forEach((d) => { const v = d.data(); if (v) FIXES[d.id] = { n: d.id, ...v }; });
+    renderFixes();
+  }, () => {});
+  db.collection('archive').onSnapshot((snap) => {
+    archiveReq = {};
+    snap.docs.forEach((d) => { const v = d.data(); if (v) archiveReq[d.id] = v; });
+    tally();
+  }, () => {});
+})();
+</script>
